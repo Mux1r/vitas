@@ -303,13 +303,14 @@ textarea:not([readonly]):not(:disabled),
 
 .brand-mark { --board: #8fae97; --paper: #fffaf1; --clip: #e8cb92; }
 .dark .brand-mark { --board: #9dbba5; --paper: #fbf5ea; --clip: #f3dcab; }
-/* 標誌的動畫：心電圖掃過兩次，緞帶跟著心跳。播完要剛好回到原樣，由 motion.ts 的 playMark 加上 .play */
-.brand-mark .ecg { stroke-dasharray: 1 0.3; }
-.brand-mark .bow { transform-origin: 32px 20.5px; }
-.brand-mark.play .ecg { animation: mark-ecg 0.85s linear 2; }
-.brand-mark.play .bow { animation: mark-beat 0.85s ease-in-out 2; }
-@keyframes mark-ecg { to { stroke-dashoffset: -1.3; } }
-@keyframes mark-beat { 0%, 30%, 100% { transform: none; } 45% { transform: scale(1.07); } 58% { transform: scale(1.01); } 70% { transform: scale(1.045); } }
+/* 標誌的動畫：緞帶和板夾展開，心電圖畫一次淡掉，再畫一次 */
+.brand-mark.play .ecg { stroke-dasharray: 1 2; animation: mark-ecg 1.75s 0.75s backwards; }
+@keyframes mark-ecg {
+  0% { stroke-dashoffset: 1.02; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  36% { stroke-dashoffset: 0; opacity: 1; animation-timing-function: ease-in; }
+  56% { stroke-dashoffset: 0; opacity: 0; animation-timing-function: step-end; }
+  60% { stroke-dashoffset: 1.02; opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+}
 .brand-mark.mascot { background: url("/icons/brand-mark-mascot.webp") center / contain no-repeat; }
 
 /* 像 app 一樣：頁面不能拖拉回彈，也不能雙指或點兩下縮放 */
