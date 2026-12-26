@@ -27,6 +27,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import * as anim from './motion';
 import SlideList from './components/SlideList';
 import BrandMark from './components/BrandMark';
+import BrandName from './components/BrandName';
 import SettingsCommon from './components/SettingsCommon';
 import ControlTile from './components/ControlTile';
 import Feedback from './components/Feedback';
@@ -963,7 +964,7 @@ export default function App() {
   const gate = (
     <AnimatePresence>
       {(!user || pinOpen) && (
-        <UnlockScreen key="gate" mascot={iconStyle === 'mascot'} title={<><span className="text-main-600">Vita</span>s<small>查房</small></>}>
+        <UnlockScreen key="gate" mascot={iconStyle === 'mascot'} title={<><BrandName /><small>查房</small></>}>
           {!user ? (
             <>
               <GoogleButton onClick={loginWithGoogle} />
@@ -995,7 +996,7 @@ export default function App() {
               <>
                 <span className="flex items-center gap-1.5 pl-1.5 text-sm font-extrabold text-natural-900">
                   <BrandMark mascot={iconStyle === 'mascot'} className="w-7 h-7 -m-0.5 shrink-0 max-[350px]:hidden" />
-                  <span><span className="text-main-600">Vita</span>s</span>
+                  <BrandName />
                 </span>
                 <div className="relative" onKeyDown={e => { if (e.key === 'Escape') setNavOpen(false); }}>
                   <button
@@ -1722,7 +1723,7 @@ export default function App() {
 
                   {/* 關於 */}
                   <p className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-natural-500">
-                    <span className="text-xs font-bold text-natural-900"><span className="text-main-600">Vita</span>s 查房</span>
+                    <span className="text-xs font-bold text-natural-900"><BrandName /> 查房</span>
                     v{__APP_VERSION__}
                   </p>
                 </div>
