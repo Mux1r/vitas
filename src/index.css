@@ -94,16 +94,15 @@
   --page: var(--chrome);
   --main: #61775a;
   --tone-hue: 135;
-  /* 只有 Vitas 不用漸層：像紙一樣的純米色，白卡片浮在上面 */
-  --wash-a: transparent;
-  --wash-b: transparent;
-  --sheet: var(--surface);
+  /* 漸層比其他 app 淡很多：像紙一樣的米色，只有左上角微微有顏色 */
+  --wash-a: color-mix(in srgb, #f0b98a 15%, transparent);
+  --wash-b: color-mix(in srgb, #8fb596 11%, transparent);
 }
 
 /* 深色模式：暖黑底（--chrome），清單和卡片再亮一階（--surface） */
 html.dark {
-  --chrome: #131312;
-  --surface: #1d1d1c;
+  --chrome: #131313;
+  --surface: #1f1f1f;
   --lift-shadow: rgb(0 0 0 / 0.16);
   color-scheme: dark;
   --glass-bar: rgb(255 255 255 / 0.07);
@@ -113,10 +112,12 @@ html.dark {
   --bar-btn-line: rgb(255 255 255 / 0.24);
   --glass-in: rgb(255 255 255 / 0.05);
   --glass-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.5);
-  --field: #151514;
+  --field: #151515;
   --page: var(--chrome);
+  --wash-a: color-mix(in srgb, #d8a58c 7%, transparent);
+  --wash-b: color-mix(in srgb, #86b796 7%, transparent);
 
-  --color-natural-50: #191918;
+  --color-natural-50: #191919;
   /* natural-100/200 用於細分隔線與按鈕懸停底，必須比 --surface 略亮，才不會變成黑線 */
   --color-natural-100: #2c2c2a;
   --color-natural-200: #3b3b38;
@@ -222,6 +223,8 @@ textarea:not([readonly]):not(:disabled),
   stroke: var(--glass-line);
   pointer-events: none;
 }
+/* 彈窗本身已經有一層玻璃，裡面的面板用淡一點的底，疊起來才還會透光 */
+.glass-modal .folder { --sheet: var(--glass-pop); }
 @utility folder-shadow {
   position: absolute;
   inset: 0;

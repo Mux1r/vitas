@@ -1307,7 +1307,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                       {importOpen && (
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setImportOpen(false)} />
-                          <motion.div {...anim.menu} role="menu" className="absolute top-full right-0 mt-1.5 p-1.5 w-40 glass [--tone:var(--surface)] rounded-[22px] z-50">
+                          <motion.div {...anim.menu} role="menu" className="absolute top-full right-0 mt-1.5 p-1.5 w-40 glass [--tone:var(--sheet)] rounded-[22px] z-50">
                             {([['GMR 產生', Sparkles, handleDirectGmrBriefing], ['貼上 JSON', ClipboardPaste, onOpenJson]] as const).map(([label, Icon, run]) => (
                               <button
                                 key={label}
