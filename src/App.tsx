@@ -1720,7 +1720,6 @@ export default function App() {
 
                   {/* 關於 */}
                   <p className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-natural-500">
-                    <BrandMark mascot={iconStyle === 'mascot'} className="w-7 h-7 -m-0.5" />
                     <span className="text-xs font-bold text-natural-900"><span className="text-main-600">Vita</span>s 查房</span>
                     v{__APP_VERSION__}
                   </p>

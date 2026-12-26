@@ -18,7 +18,7 @@
         try { saved = localStorage.getItem("ent_list_theme"); } catch (e) {}
         var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
-        document.querySelector("meta[name=theme-color]").content = dark ? "#191918" : "#f7f4ef";
+        document.querySelector("meta[name=theme-color]").content = dark ? "#131312" : "#f7f4ef";
       })();
     </script>
     <link rel="icon" href="/vitas/icons/pwa-64x64.png?v=3" type="image/png" />
@@ -54,7 +54,7 @@
     <!-- 開場畫面：純 HTML/CSS，JS 還沒下載完就看得到；App 準備好後呼叫 window.__hideSplash() -->
     <style>
       #splash { --bg: #f7f4ef; --ink: #332f2a; --mut: #665f55; --acc: #61775a; position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif; text-align: center; }
-      .dark #splash { --bg: #191918; --ink: #e6e6da; --mut: #939388; --acc: #93b39d; }
+      .dark #splash { --bg: #131312; --ink: #f4f3f0; --mut: #96958f; --acc: #93b39d; }
       #splash > * { animation: sp-in .3s; }
       @keyframes sp-in { from { opacity: 0; } }
       /* 標誌和字先淡掉再露出畫面，兩邊的字才不會疊在一起 */

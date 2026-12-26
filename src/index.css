@@ -102,8 +102,8 @@
 
 /* 深色模式：暖黑底（--chrome），清單和卡片再亮一階（--surface） */
 html.dark {
-  --chrome: #191918;
-  --surface: #262624;
+  --chrome: #131312;
+  --surface: #1d1d1c;
   --lift-shadow: rgb(0 0 0 / 0.16);
   color-scheme: dark;
   --glass-bar: rgb(255 255 255 / 0.07);
@@ -113,20 +113,20 @@ html.dark {
   --bar-btn-line: rgb(255 255 255 / 0.24);
   --glass-in: rgb(255 255 255 / 0.05);
   --glass-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.5);
-  --field: #1d1d1b;
+  --field: #151514;
   --page: var(--chrome);
 
-  --color-natural-50: #20201d;
+  --color-natural-50: #191918;
   /* natural-100/200 用於細分隔線與按鈕懸停底，必須比 --surface 略亮，才不會變成黑線 */
-  --color-natural-100: #34342e;
-  --color-natural-200: #42423b;
-  --color-natural-300: #6e6e64;
-  --color-natural-400: #939388;
-  --color-natural-500: #a8a89c;
-  --color-natural-600: #bdbdb0;
-  --color-natural-700: #cecec0;
-  --color-natural-800: #dbdbcd;
-  --color-natural-900: #e6e6da;
+  --color-natural-100: #2c2c2a;
+  --color-natural-200: #3b3b38;
+  --color-natural-300: #6b6a66;
+  --color-natural-400: #96958f;
+  --color-natural-500: #bcbbb5;
+  --color-natural-600: #cbcac5;
+  --color-natural-700: #d9d8d3;
+  --color-natural-800: #e6e5e1;
+  --color-natural-900: #f4f3f0;
 
   --color-main-50: #252e27;
   --color-main-100: #2e3a31;
@@ -149,14 +149,14 @@ html.dark {
   --color-info-50: #282f34;
   --color-info-100: #313a42;
   --color-info-500: #86a7c2;
-  --color-info-600: #96b4cc;
-  --color-info-700: #acc5da;
+  --color-info-600: #839db1;
+  --color-info-700: #bcd2e4;
 
   --color-pink-500: #c48d93;
-  --color-pink-600: #d19ea4;
+  --color-pink-600: #e2b6bb;
 
-  --color-clay-600: #c2a987;
-  --color-clay-700: #d0b999;
+  --color-clay-600: #a2978a;
+  --color-clay-700: #c4b8a9;
 }
 
 @media (prefers-reduced-transparency: reduce) {
