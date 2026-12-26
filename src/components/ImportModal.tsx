@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PatientForm from './PatientForm';
 import FolderShape from './FolderShape';
+import Select from './Select';
 import { Patient, Gender } from '../types';
 import { X, Clipboard, ImageIcon, Loader2, Check, Plus, RefreshCw, Settings2, Building2 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -60,11 +61,15 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
         if (cancelled) return;
         setHisDivs(meta.divisions || []);
         const docs = await fetchHisDivDoctors(hisCfg.baseUrl, hisCfg.division);
-        if (!cancelled) setHisDocs(docs);
+        if (cancelled) return;
+        setHisDocs(docs);
+        // 之前選的人已經不在主治名單（例如住院醫師），改回全部
+        const known = !hisCfg.doctorCode || !docs.length || docs.some(d => d.code === hisCfg.doctorCode);
+        if (!known) handleHisDrChange('');
         setHisError('');
         if (autoLoadHis && !didAutoLoadRef.current && !cancelled) {
           didAutoLoadRef.current = true;
-          handleHisLoadPatients();
+          handleHisLoadPatients(known ? hisCfg : { ...hisCfg, doctorCode: '' });
         }
       } catch (err: any) {
         if (cancelled) return;
@@ -94,15 +99,15 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
     saveHisConfig(next);
   };
 
-  const handleHisLoadPatients = async () => {
+  const handleHisLoadPatients = async (cfg = hisCfg) => {
     setHisLoading(true);
     setHisError('');
-    saveHisConfig(hisCfg);
+    saveHisConfig(cfg);
     try {
-      const list = await fetchHisPatients(hisCfg.baseUrl, hisCfg.division, hisCfg.doctorCode);
+      const list = await fetchHisPatients(cfg.baseUrl, cfg.division, cfg.doctorCode);
       setHisPatients(list);
       setHisSelectedCharts(new Set(list.map(p => p.chartNumber)));
-      setHisFullList(!hisCfg.doctorCode);
+      setHisFullList(!cfg.doctorCode);
       if (list.length === 0 && (!existingChartNumbers || existingChartNumbers.size === 0)) {
         setHisError('該條件下目前無在院病患。');
       }
@@ -277,37 +282,24 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
             <div className="space-y-3.5">
               <div className="space-y-2 sm:space-y-0 sm:flex sm:items-center sm:gap-2">
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-1">
-                  <select
+                  <Select
+                    label="科別"
                     value={hisCfg.division}
-                    onChange={(e) => handleHisDivChange(e.target.value)}
-                    className="w-full min-w-0 sm:flex-1 px-3 py-2.5 rounded-xl border text-xs font-bold text-natural-800 outline-hidden focus:border-main-500"
-                  >
-                    {hisDivs.length === 0 ? (
-                      <option value={hisCfg.division}>耳鼻喉科 {hisCfg.division}</option>
-                    ) : (
-                      hisDivs.map(d => (
-                        <option key={d.code} value={d.code}>
-                          {d.fullName} {d.code}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <select
+                    options={hisDivs.length ? hisDivs.map(d => ({ value: d.code, label: `${d.fullName} ${d.code}` })) : [{ value: hisCfg.division, label: `耳鼻喉科 ${hisCfg.division}` }]}
+                    onChange={handleHisDivChange}
+                    className="w-full min-w-0 sm:flex-1 px-3 py-2.5 text-xs font-bold text-natural-800"
+                  />
+                  <Select
+                    label="主治醫師"
                     value={hisCfg.doctorCode}
-                    onChange={(e) => handleHisDrChange(e.target.value)}
-                    className="w-full min-w-0 sm:flex-1 px-3 py-2.5 rounded-xl border text-xs font-bold text-natural-800 outline-hidden focus:border-main-500"
-                  >
-                    <option value="">全部主治醫師</option>
-                    {hisDocs.map(d => (
-                      <option key={d.code} value={d.code}>
-                        {d.name} {d.code}
-                      </option>
-                    ))}
-                  </select>
+                    options={[{ value: '', label: '全部主治醫師' }, ...hisDocs.map(d => ({ value: d.code, label: d.name }))]}
+                    onChange={handleHisDrChange}
+                    className="w-full min-w-0 sm:flex-1 px-3 py-2.5 text-xs font-bold text-natural-800"
+                  />
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
-                    onClick={handleHisLoadPatients}
+                    onClick={() => handleHisLoadPatients()}
                     disabled={hisLoading}
                     className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 btn-main px-4 py-2.5 rounded-xl font-bold text-xs tracking-wider disabled:opacity-60"
                   >

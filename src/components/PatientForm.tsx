@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Patient, Gender } from '../types';
 import { Save } from 'lucide-react';
+import Select from './Select';
 
 interface PatientFormProps {
   onSubmit: (patient: Omit<Patient, 'id'>) => void;
@@ -66,14 +67,13 @@ export default function PatientForm({ onSubmit, onCancel }: PatientFormProps) {
           </div>
           <div>
             <label className="block text-[11px] font-bold text-natural-400 mb-1 px-0.5">性別</label>
-            <select
+            <Select
+              label="性別"
               value={formData.gender}
-              onChange={(e) => updateField('gender', e.target.value as Gender)}
-              className="w-full px-3 py-2.5 border rounded-xl text-sm focus:ring-2 focus:ring-main-500/20 focus:border-main-500 outline-hidden font-bold cursor-pointer"
-            >
-              <option value="Male">男</option>
-              <option value="Female">女</option>
-            </select>
+              options={[{ value: 'Male', label: '男' }, { value: 'Female', label: '女' }]}
+              onChange={v => updateField('gender', v as Gender)}
+              className="w-full px-3 py-2.5 text-sm font-bold"
+            />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-natural-400 mb-1 px-0.5">年齡</label>

@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.12.37',
+    date: '2026-12-26',
+    items: ['匯入時的主治名單不再列出住院醫師，選「全部」也不會帶進只掛住院醫師的他科病人。', '下拉選單改成和 app 同一種樣式。'],
+  },
+  {
     version: '1.12.36',
     date: '2026-12-26',
     items: ['醫療姬的小標誌換成角色的彩色頭像。'],

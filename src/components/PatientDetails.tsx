@@ -48,6 +48,7 @@ import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import * as anim from '../motion';
 import { Patient, ENTChecklist, STATUS_TONE, GENDER_TEXT, relDay, asText } from '../types';
 import Markdown from './Markdown';
+import Select from './Select';
 import { allTodos, dayOf, isBlankCheck, normalizeNotes } from '../todos';
 import { EXAM_CATEGORIES, ExamCategory, examCategory } from '../exams';
 import { format, differenceInCalendarDays, startOfWeek, addDays } from 'date-fns';
@@ -2217,9 +2218,13 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-natural-400 mb-1">分類</label>
-                    <select value={labForm.category} onChange={e => setLabForm(p => ({ ...p, category: e.target.value }))} className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-main-500/20 focus:border-main-500 outline-hidden">
-                      {LAB_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    <Select
+                      label="分類"
+                      value={labForm.category}
+                      options={LAB_CATEGORIES.map(c => ({ value: c, label: c }))}
+                      onChange={v => setLabForm(p => ({ ...p, category: v }))}
+                      className="w-full px-3 py-2 text-sm"
+                    />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-natural-400 mb-1">採檢日期</label>
@@ -2310,10 +2315,13 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-natural-400 mb-1">分類</label>
-                    <select value={examForm.category} onChange={e => setExamForm(p => ({ ...p, category: e.target.value }))} className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-main-500/20 focus:border-main-500 outline-hidden">
-                      <option value="">自動</option>
-                      {EXAM_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    <Select
+                      label="分類"
+                      value={examForm.category}
+                      options={[{ value: '', label: '自動' }, ...EXAM_CATEGORIES.map(c => ({ value: c, label: c }))]}
+                      onChange={v => setExamForm(p => ({ ...p, category: v }))}
+                      className="w-full px-3 py-2 text-sm"
+                    />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-natural-400 mb-1">狀態</label>
