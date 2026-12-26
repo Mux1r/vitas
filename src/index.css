@@ -99,39 +99,44 @@
   --wash-b: color-mix(in srgb, #8fb596 11%, transparent);
 }
 
-/* 深色模式：暖黑底（--chrome），清單和卡片再亮一階（--surface） */
+/* 深色模式：霧藍灰底（--chrome），清單和卡片再亮一階（--surface）。暖黑看起來像一塊悶住的褐色，所以底和字都偏冷；床號框只留淡淡一層 */
 html.dark {
-  --chrome: #1c1b1b;
-  --surface: #232222;
+  --chrome: #1d2025;
+  --surface: #262a30;
   --lift-shadow: rgb(0 0 0 / 0.16);
   color-scheme: dark;
   --glass-bar: rgb(255 255 255 / 0.07);
-  --glass-pop: rgb(43 43 42 / 0.42);
-  --glass-modal: rgb(43 43 42 / 0.5);
+  --glass-pop: rgb(46 51 58 / 0.42);
+  --glass-modal: rgb(46 51 58 / 0.5);
   --glass-line: rgb(255 255 255 / 0.14);
   --bar-btn-line: rgb(255 255 255 / 0.24);
   --glass-in: rgb(255 255 255 / 0.05);
   --glass-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.5);
-  --field: #171616;
+  --field: #17191d;
   --page: var(--chrome);
-  --wash-a: color-mix(in srgb, #d8a58c 7%, transparent);
-  --wash-b: color-mix(in srgb, #86b796 7%, transparent);
+  --wash-a: color-mix(in srgb, #8fb8c8 9%, transparent);
+  --wash-b: color-mix(in srgb, #8fc0a0 8%, transparent);
 
-  --color-natural-50: #201f1f;
+  /* 深底上的淺色字看起來比較粗，全部細一階 */
+  --font-weight-semibold: 400;
+  --font-weight-bold: 400;
+  --font-weight-extrabold: 500;
+
+  --color-natural-50: #22262b;
   /* natural-100/200 用於細分隔線與按鈕懸停底，必須比 --surface 略亮，才不會變成黑線 */
-  --color-natural-100: #2c2c2a;
-  --color-natural-200: #3b3b38;
-  --color-natural-300: #6b6a66;
-  --color-natural-400: #96958f;
-  --color-natural-500: #bcbbb5;
-  --color-natural-600: #cbcac5;
-  --color-natural-700: #d9d8d3;
-  --color-natural-800: #e6e5e1;
-  --color-natural-900: #f4f3f0;
+  --color-natural-100: #2e333a;
+  --color-natural-200: #3d434c;
+  --color-natural-300: #666c75;
+  --color-natural-400: #949aa3;
+  --color-natural-500: #aeb4bd;
+  --color-natural-600: #c4c9d0;
+  --color-natural-700: #d5d9de;
+  --color-natural-800: #e2e5e9;
+  --color-natural-900: #eef0f3;
 
-  --color-main-50: #252e27;
+  --color-main-50: rgb(147 179 157 / 0.07);
   --color-main-100: #2e3a31;
-  --color-main-200: #3d4d40;
+  --color-main-200: rgb(147 179 157 / 0.3);
   --color-main-300: #526856;
   --color-main-400: #72917b;
   --color-main-500: #84a48e;
@@ -139,22 +144,24 @@ html.dark {
   --color-main-700: #aac6b2;
   --color-main-800: #bed6c5;
 
-  --color-alert-50: #332724;
+  --color-alert-50: rgb(200 141 128 / 0.08);
   --color-alert-100: #42312d;
-  --color-alert-200: #57403b;
+  --color-alert-200: rgb(200 141 128 / 0.34);
   --color-alert-500: #c88d80;
   --color-alert-600: #d39b8e;
   --color-alert-700: #deb0a5;
   --color-alert-800: #e8c4bb;
 
-  --color-info-50: #282f34;
-  --color-info-100: #313a42;
+  --color-info-50: rgb(134 167 194 / 0.08);
+  --color-info-100: rgb(134 167 194 / 0.3);
   --color-info-500: #86a7c2;
   --color-info-600: #839db1;
   --color-info-700: #bcd2e4;
 
   --color-pink-500: #c48d93;
   --color-pink-600: #e2b6bb;
+
+  --color-todo: #a9604d;
 
   --color-clay-600: #a2978a;
   --color-clay-700: #c4b8a9;
