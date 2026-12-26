@@ -105,7 +105,7 @@ export default function GuidelineView({ uid, onClose }: { uid: string | null; on
   const open = (n: number) => setTrail([n]);
 
   return (
-    <motion.div {...anim.sheet} role="dialog" aria-modal="true" aria-labelledby="guide-title" className="page-wash fixed inset-0 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <motion.div {...anim.drawer} role="dialog" aria-modal="true" aria-labelledby="guide-title" className="page-wash fixed inset-0 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="shrink-0 border-b border-natural-200/70">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-2">
           <button onClick={onClose} aria-label="返回" className="p-2 -ml-2 rounded-full text-natural-500 hover:bg-natural-100"><ArrowLeft className="w-[18px] h-[18px]" /></button>

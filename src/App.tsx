@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   Users,
   ClipboardList,
@@ -438,7 +438,9 @@ export default function App() {
   const view = selectedPatientId ? `3${selectedPatientId}` : `${NAV.indexOf(current)}`;
   const pageRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  anim.useTurn(pageRef, view);
+  // 方向照清單的順序：切到下面的病患從右邊進來，上面的從左邊。只在換人時算，改床號重新排序不會動
+  const place = useMemo(() => selectedPatientId ? 3 + sortedPatients.findIndex(p => p.id === selectedPatientId) : NAV.indexOf(current), [view]);
+  anim.useTurn(pageRef, place);
   anim.useTurn(barRef, selectedPatientId ? 1 : 0);
   // 病患內頁從最上面開始看，返回時回到清單原本的位置
   const scrolled = useRef<Record<string, number>>({});
@@ -1653,7 +1655,7 @@ export default function App() {
         {/* 設定：全頁毛玻璃＋卡片，與 Pheluna（DS）、Rixvia（HMSS）的設定頁同一套 */}
         <AnimatePresence>
           {showSidebar && (
-            <motion.div {...anim.sheet}
+            <motion.div {...anim.shade}
               key="menu-panel"
               role="dialog"
               aria-modal="true"
@@ -1775,9 +1777,9 @@ export default function App() {
 
         <AnimatePresence>
           {showPatientSwitcher && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-50 flex items-start justify-center px-2 sm:px-4 pt-[calc(env(safe-area-inset-top)+4rem)]">
               <motion.div {...anim.scrim} className="absolute inset-0 scrim" onClick={() => setShowPatientSwitcher(false)} />
-              <motion.div {...anim.modal} role="dialog" aria-modal="true" aria-labelledby="switcher-title" className="relative w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl glass-modal">
+              <motion.div {...anim.drop} role="dialog" aria-modal="true" aria-labelledby="switcher-title" className="relative w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl glass-modal">
                 <div className="h-14 px-5 border-b border-natural-200/70 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-main-600 shrink-0" />

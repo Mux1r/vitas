@@ -759,6 +759,11 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
       : Math.max(pad, anchor.top - estHeight - 8);
     return { top, left, width: w };
   };
+  /** 上面的位置加上動畫：開在點的地方上面就往上升，下面就往下落 */
+  const popover = (anchor: PopoverAnchor, width: number, height: number) => {
+    const style = getPopoverStyle(anchor, width, height);
+    return { ...(Number(style.top) < anchor.top ? anim.menuUp : anim.menu), style };
+  };
 
   const formatSingleLabText = (lab: LabTest, displayName: string) => {
     const dt = lab.orderedDate.length >= 10 ? lab.orderedDate.slice(5).replace('-', '/') : lab.orderedDate;
@@ -2360,9 +2365,8 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             onClick={() => setActiveLabMenu(null)}
             onContextMenu={(e) => { e.preventDefault(); setActiveLabMenu(null); }}
           >
-            <motion.div {...anim.menu}
+            <motion.div {...popover(activeLabMenu.anchor, 280, 152)}
               onClick={(e) => e.stopPropagation()}
-              style={getPopoverStyle(activeLabMenu.anchor, 280, 152)}
               className="fixed glass rounded-2xl p-3 space-y-2.5"
             >
               <div className="flex items-start justify-between gap-2 pb-2 border-b border-natural-100">
@@ -2465,9 +2469,8 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             onClick={() => setActiveExamMenu(null)}
             onContextMenu={(e) => { e.preventDefault(); setActiveExamMenu(null); }}
           >
-            <motion.div {...anim.menu}
+            <motion.div {...popover(activeExamMenu.anchor, 272, 116)}
               onClick={(e) => e.stopPropagation()}
-              style={getPopoverStyle(activeExamMenu.anchor, 272, 116)}
               className="fixed glass rounded-2xl p-3 space-y-2.5"
             >
               <div className="flex items-baseline gap-1.5 pb-2 border-b border-natural-100 min-w-0">

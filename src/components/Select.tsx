@@ -62,7 +62,7 @@ export default function Select<T extends string>({ label, value, options, onChan
         <AnimatePresence>
           {place && (
             <div className="fixed inset-0 z-[200]" onClick={e => { e.stopPropagation(); close(); }} onKeyDown={onKeyDown}>
-              <motion.div {...anim.menu} role="listbox" aria-label={label} style={place} className="absolute p-1.5 overflow-y-auto overscroll-contain no-scrollbar glass [--tone:var(--sheet)] rounded-[22px]">
+              <motion.div {...('bottom' in place ? anim.menuUp : anim.menu)} role="listbox" aria-label={label} style={place} className="absolute p-1.5 overflow-y-auto overscroll-contain no-scrollbar glass [--tone:var(--sheet)] rounded-[22px]">
                 {options.map(o => {
                   const on = o.value === value;
                   return (
