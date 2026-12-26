@@ -2574,7 +2574,7 @@ const TodoRow: React.FC<{
   const [dragging, setDragging] = useState(false);
   const { checkId, day, idx, note } = item, done = note.completed, late = !done && day < todayStr;
   const toggle = (e: React.MouseEvent) => {
-    const over = { zIndex: 1, background: 'var(--field)' }; // 滑過別列時墊一層實色，字才不會疊在一起
+    const over = { zIndex: 1, background: 'linear-gradient(var(--sheet), var(--sheet)) var(--page)' }; // 滑過別列時墊一層和頁面同色的底，字才不會疊在一起
     e.currentTarget.closest('li')!.animate([over, over], 300);
     onToggle(checkId, idx);
   };
