@@ -422,7 +422,29 @@ export async function generateHisBriefing(
   }
 }
 
-export const LAB_STANDARD_CATEGORIES = ['CBC/DC', '生化', '凝血', '電解質', '尿液', '培養', '其他'] as const;
+export const LAB_STANDARD_CATEGORIES = ['CBC/DC', 'RFT', 'LFT', '電解質', '生化', '發炎', '凝血', '心肌', '感染', '尿液', '培養', '其他'] as const;
+
+// 看項目名稱分類。和 his-bridge 的 MoClientCore.cs（BuildLabCategories）是同一份，改的時候兩邊一起改
+const LAB_CATEGORY_BY_NAME = new Map(Object.entries({
+  'RFT': ['BUN', 'Cr', 'eGFR', 'CCr'],
+  'LFT': ['AST', 'ALT', 'ALP', 'GGT', 'T-Bil', 'D-Bil', 'Alb', 'Globulin', 'TP'],
+  '電解質': ['Na', 'K', 'Cl', 'Ca', 'iCa', 'Mg', 'P'],
+  '生化': ['Glu', 'Glu PC', 'HbA1c', 'T-Chol', 'TG', 'HDL', 'LDL', 'UA', 'LDH', 'Lactate', 'Ammonia', 'Amylase', 'Lipase'],
+  '發炎': ['CRP', 'hs-CRP', 'PCT', 'ESR'],
+  '凝血': ['PT', 'APTT', 'INR', 'Bleeding time', 'Clotting time', 'D-dimer', 'Fibrinogen'],
+  '心肌': ['Trop I', 'Trop T', 'CK-MB', 'CPK', 'BNP', 'NT-proBNP'],
+  '感染': ['HBsAg', 'Anti-HBs', 'Anti-HBc', 'Anti-HBc IgM', 'HBeAg', 'Anti-HBe', 'HBV DNA', 'Anti-HCV', 'HCV RNA', 'HIV', 'HIV viral load', 'RPR', 'TPPA'],
+  '尿液': ['U/A', 'ALB/CRE(u)', 'TP/CRE(u)', 'Microalb(u)'],
+}).flatMap(([cat, names]) => names.map(n => [n.toLowerCase(), cat] as const)));
+const URINE_CHEMISTRY = ['Na', 'K', 'Cl', 'Ca', 'Mg', 'P', 'Cr', 'BUN', 'UA', 'Glu', 'Alb', 'Amylase', 'Protein'];
+
+/** 去掉中文、造字與方法括號，保留英文縮寫；清完是空的，或只剩分不出是哪種病毒的 IgG／IgM，就用原名 */
+function cleanLabName(s: string): string {
+  let cleaned = s.replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\ue000-\uf8ff]+/g, ' ');
+  cleaned = cleaned.replace(/\((?:EIA|LIA|CLIA|ECLIA|快速法|[^)]{0,12})\)/gi, ' ');
+  cleaned = cleaned.replace(/\s+/g, ' ').replace(/^[\s\-/(),、]+|[\s\-/(),、]+$/g, '');
+  return !cleaned || (s.includes('病毒') && /^Ig[GMA]$/i.test(cleaned)) ? s : cleaned;
+}
 
 /**
  * 將院內各種中英混雜／跨機台／跨檢驗碼的項目名稱正規化為簡潔英文縮寫，
@@ -434,6 +456,41 @@ export function normalizeLabName(rawName: string): string {
   const up = s.toUpperCase();
 
   if (up === 'URINALYSIS' || up === 'U/A') return 'U/A';
+  // 名稱像、其實不同的項目要先挑出來，不然會被當成血液數值。例子都是院內實際的品項名稱
+  // 整理過的名稱再丟進來要不變（his-bridge 已經整理過一次）
+  if (/^(?:24h )?U-/i.test(s) || s.endsWith(' (尿)')) return s;
+  if (s.includes('K他命')) return 'Ketamine';
+  if (/MIXING|MIXED|^STONE|電泳|ISOENZYME|比較值/i.test(s)) return cleanLabName(s);
+  if (/HIV.*負荷/i.test(s)) return 'HIV viral load';
+  if (/GLU|血糖/i.test(s) && /餐後|飯後|(?<![A-Z])PC(?![A-Z])/i.test(s)) return 'Glu PC';
+  const insulin = up.startsWith('INSULIN') && !up.includes('GROWTH');
+  if (insulin || up.startsWith('C-PEPTIDE') || /OGTT|G\.T\.T/i.test(s) || s.includes('耐量') || s.includes('口服')) {
+    const test = insulin ? 'Insulin' : up.startsWith('C-PEPTIDE') ? 'C-peptide' : 'OGTT';
+    if (up.includes('GLUCAGON')) return `${test} (glucagon)`;
+    const at = s.match(/([0-9]+)\s*(小時|hr|分|min)/i);
+    if (at) return `${test} ${at[1]}${/分|min/i.test(at[2]) ? 'min' : 'hr'}`;
+    return test + (/空腹|(?<![A-Z])AC(?![A-Z])/i.test(s) ? ' AC' : '');
+  }
+  const dial = s.match(/^(?:([0-9]+)小時)?透析液\s*(.+)$/);
+  if (dial) return `${normalizeLabName(dial[2])} (透析液${dial[1] ? ` ${dial[1]}hr` : ''})`;
+  const fluid = s.match(/^(.*?[^\s(（])\s*[(（][^()（）]*?(體液|胸水|腹水|透析液|腦脊髓液|CSF)(\s[0-9]+hr)?[^()（）]*[)）]/);
+  if (fluid) return `${normalizeLabName(fluid[1])} (${fluid[2]}${fluid[3] || ''})`;
+  if (up.startsWith('TP') && up.includes('/CRE')) return 'TP/CRE(u)';
+  if (s.startsWith('尿液肌酸酐')) return 'U-Cr';
+  if (s.startsWith('尿蛋白(')) return 'U-Protein';
+  if (/HCV[- ]RNA(?! GENO)/i.test(s)) return 'HCV RNA';
+  if ((up.includes('(U)') || up.includes('URINE') || /[(（][^()（）]*尿(?![素酸毒])/.test(s)) && !up.includes('/CRE') && !up.includes('MICROALB')) {
+    const serum = normalizeLabName(s.replace(/\(\s*U\s*\)|[(（][^()（）]*(?:尿|URINE)[^()（）]*[)）]|URINE|RANDOM|24\s*H(?:RS?)?(?![A-Z])|[\u4e00-\u9fff、/]+/gi, ' '));
+    if (URINE_CHEMISTRY.includes(serum)) return `${/24\s*H|24小時/i.test(s) ? '24h ' : ''}U-${serum}`;
+    if (/[(（][^()（）]*URINE/i.test(s)) return `${cleanLabName(s.replace(/[(（][^()（）]*URINE.*$/i, ' '))} (尿)`;
+  }
+  const tumorCa = up.match(/^CA[\s-]*(?:(125)|(15|19|72)[\s-]*([3-9]))(?![0-9])/);
+  if (tumorCa) return `CA ${tumorCa[1] ?? `${tumorCa[2]}-${tumorCa[3]}`}`;
+  if (up.startsWith('TSH') && up.includes('RECEPT')) return 'TSH receptor Ab';
+  if (up.includes('AFP') || up.includes('FETOPROTEIN')) return 'AFP';
+  if (/EGFR/i.test(s) && /突變|基因|MUTATION/i.test(s)) return 'EGFR 基因檢測';
+  if (up.includes('DIMER')) return 'D-dimer';
+  if (up.startsWith('BNP')) return 'BNP';
   if (up.includes('HS-CRP') || up.includes('HSCRP') || s.includes('高敏感C反應')) return 'hs-CRP';
   if (up.includes('C.R.P') || up.includes('C-REACTIVE') || up === 'CRP' || up.startsWith('CRP ')) return 'CRP';
   if (up.includes('ALB(U)/CRE(U)') || up.includes('ALB/CRE')) return 'ALB/CRE(u)';
@@ -446,39 +503,44 @@ export function normalizeLabName(rawName: string): string {
   if (up.includes('C.P.K') || up === 'CPK' || up === 'CK' || s.includes('肌酸磷化')) return 'CPK';
   if (up.includes('TROPONIN I') || up.includes('TROP I') || up === 'TNI') return 'Trop I';
   if (up.includes('TROPONIN T') || up.includes('TROP T') || up === 'TNT') return 'Trop T';
-  if (up.includes('NT-PROBNP') || up.includes('PROBNP')) return 'NT-proBNP';
+  if (up.includes('NT-PRO') || up.includes('PROBNP')) return 'NT-proBNP';
   if (up.includes('AMMONIA') || s.includes('血氨')) return 'Ammonia';
-  if (up.includes('FREE T4') || up === 'FT4') return 'free T4';
+  if ((up.includes('FREE T4') && !up.includes('INDEX')) || up === 'FT4') return 'free T4';
   if (up.includes('FREE T3') || up === 'FT3') return 'free T3';
   if (up.startsWith('TSH')) return 'TSH';
   if (up.includes('E.S.R') || up === 'ESR') return 'ESR';
   if (up.includes('HBA1C') || s.includes('醣化血紅素')) return 'HbA1c';
-  if (up.startsWith('PCT') || up.includes('PROCALCITONIN')) return 'PCT';
-  if (up.includes('SGOT') || up === 'AST' || up.startsWith('AST ') || up.startsWith('AST(') || up.startsWith('GOT')) return 'AST';
-  if (up.includes('SGPT') || up === 'ALT' || up.startsWith('ALT ') || up.startsWith('ALT(') || up.startsWith('GPT')) return 'ALT';
+  if (up.startsWith('PCT') || up.includes('(PCT)') || up.includes('PROCALCITONIN')) return 'PCT';
+  if (/(?<![A-Z])(?:S-?)?GOT(?![A-Z])|(?<![A-Z])AST(?![A-Z])/.test(up)) return 'AST';
+  if (/(?<![A-Z])(?:S-?)?GPT(?![A-Z])|(?<![A-Z])ALT(?![A-Z])/.test(up)) return 'ALT';
   if (up.includes('B.U.N') || up === 'BUN' || up.startsWith('BUN ') || up.startsWith('BUN(')) return 'BUN';
+  if (up.startsWith('C.C.R') || up === 'CCR') return 'CCr';
+  if (/^(?:TOTAL PROTEIN|T-PROTEIN|PROTEIN[-\s,]*TOTAL)/.test(up) || up === 'TP') return 'TP';
+  if (up === 'PROTEIN') return 'Protein';
+  if (up.startsWith('GLOBULIN')) return 'Globulin';
+  if (up.startsWith('FIBRINOGEN') || up.startsWith('FIBR(')) return 'Fibrinogen';
   if (up.includes('EGFR')) return 'eGFR';
-  if (up === 'CREA' || up === 'CR' || up.startsWith('CREA ') || up.startsWith('CREA(') || up.startsWith('CREATININE')) return 'Cr';
-  if (up.includes('T-BIL') || up.includes('TOTAL BILIRUBIN') || up.includes('BIL-T') || up.includes('TBIL')) return 'T-Bil';
-  if (up.includes('D-BIL') || up.includes('DIRECT BILIRUBIN') || up.includes('BIL-D') || up.includes('DBIL')) return 'D-Bil';
+  if (up === 'CREA' || up === 'CR' || up.startsWith('CREA ') || up.startsWith('CREA(') || up.startsWith('CREATININ')) return 'Cr';
+  if (up.includes('T-BIL') || /TOTAL BILIRUBIN|BILIRUBIN[-\s,]*TOTAL/.test(up) || up.includes('BIL-T') || up.includes('TBIL')) return 'T-Bil';
+  if (up.includes('D-BIL') || /DIRECT BILIRUBIN|BILIRUBIN[-\s,]*DIRECT/.test(up) || up.includes('BIL-D') || up.includes('DBIL')) return 'D-Bil';
   if (up.startsWith('ALBUMIN') || up === 'ALB' || up.startsWith('ALB ')) return 'Alb';
-  if (up.includes('GLUCOSE') || up === 'GLU' || up.startsWith('GLU ') || s.includes('血糖')) return 'Glu';
+  if (up.includes('GLUCOSE') || up === 'GLU' || up.startsWith('GLU ') || (s.includes('血糖') && !s.includes('刺激'))) return 'Glu';
   if (up === 'NA' || up.startsWith('NA ') || up.startsWith('NA(') || up.startsWith('SODIUM')) return 'Na';
   if (up === 'K' || up.startsWith('K ') || up.startsWith('K(') || up.startsWith('POTASSIUM')) return 'K';
   if (up === 'CL' || up.startsWith('CL ') || up.startsWith('CL(') || up.startsWith('CHLORIDE')) return 'Cl';
   if (up.includes('FREE CA') || up.includes('IONIZED CA') || up === 'ICA') return 'iCa';
   if (up === 'CA' || up.startsWith('CA ') || up.startsWith('CA(') || up.startsWith('CALCIUM')) return 'Ca';
   if (up === 'MG' || up.startsWith('MG ') || up.startsWith('MG(') || up.startsWith('MAGNESIUM')) return 'Mg';
-  if (up === 'P' || up.startsWith('P ') || up.startsWith('P(') || up.startsWith('PHOSPHORUS') || up.startsWith('INORGANIC P')) return 'P';
+  if (up === 'P' || up.startsWith('P ') || up.startsWith('P(') || up.startsWith('PHOSPHOR') || up.startsWith('INORGANIC P')) return 'P';
   if (up.includes('HDL')) return 'HDL';
   if (up.includes('LDL')) return 'LDL';
   if (up.includes('TRIGLYCERIDE') || up === 'TG') return 'TG';
   if (up.includes('CHOLESTEROL') || up === 'T-CHOL' || up === 'CHOL') return 'T-Chol';
-  if (up.includes('URIC ACID') || up === 'UA') return 'UA';
-  if (up.includes('ALK-P') || up.includes('ALP') || up.includes('ALKALINE PHOS')) return 'ALP';
+  if (/(?<![A-Z])URIC ACID/.test(up) || up === 'UA') return 'UA';
+  if (up.includes('ALK-P') || /(?<![A-Z-])ALP(?![A-Z])/.test(up) || up.includes('ALKALINE PHOS')) return 'ALP';
   if (up.includes('R-GT') || up.includes('GGT') || up.includes('GAMMA-GT')) return 'GGT';
-  if (up.startsWith('LDH')) return 'LDH';
-  if (up.includes('LACTATE') || up.includes('LACTIC ACID')) return 'Lactate';
+  if (/^L\.?D\.?H(?!\s*(?:[0-9]|ISO))/.test(up)) return 'LDH';
+  if (up.includes('LACTATE') || up.includes('LACTIC ACID') || /^乳酸(?!脫氫)/.test(s)) return 'Lactate';
   if (up.includes('AMYLASE')) return 'Amylase';
   if (up.includes('LIPASE')) return 'Lipase';
   if (up.includes('HBS AG') || up.includes('HBSAG')) return 'HBsAg';
@@ -488,8 +550,7 @@ export function normalizeLabName(rawName: string): string {
   if (up.includes('HBEAG')) return 'HBeAg';
   if (up.includes('ANTI-HBE')) return 'Anti-HBe';
   if (up.includes('ANTI-HCV')) return 'Anti-HCV';
-  if (s.includes('B型肝炎DNA') || up.includes('HBV DNA')) return 'HBV DNA';
-  if (up.includes('AFP') || up.includes('FETOPROTEIN')) return 'AFP';
+  if (s.includes('B型肝炎DNA') || up.includes('HBV DNA') || up.includes('HBV-DNA')) return 'HBV DNA';
   if (up.startsWith('SCC')) return 'SCC';
   if (up.startsWith('CEA')) return 'CEA';
   if (up.startsWith('IGE')) return 'IgE';
@@ -506,18 +567,13 @@ export function normalizeLabName(rawName: string): string {
   if (up.includes('CLOTTING TIME')) return 'Clotting time';
   if (up.includes('BLOOD TYPE')) return 'Blood type';
 
-  let cleaned = s.replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\ue000-\uf8ff]+/g, ' ');
-  cleaned = cleaned.replace(/\((?:EIA|LIA|CLIA|ECLIA|快速法|[^)]{0,12})\)/gi, ' ');
-  cleaned = cleaned.replace(/\s+/g, ' ').replace(/^[\s\-/(),、]+|[\s\-/(),、]+$/g, '');
-  return cleaned || s;
+  return cleanLabName(s);
 }
 
 export function normalizeLabCategory(normName: string, rawCategory?: string): string {
-  if (['Na', 'K', 'Cl', 'Ca', 'iCa', 'Mg', 'P'].includes(normName)) return '電解質';
-  if (['PT', 'APTT', 'INR', 'Bleeding time', 'Clotting time', 'D-dimer', 'Fibrinogen'].includes(normName)) return '凝血';
-  if (normName === 'HbA1c') return '生化';
-  if (normName === 'U/A' || normName === 'ALB/CRE(u)' || normName === 'Microalb(u)' || normName === 'U-Cr') return '尿液';
-  if (rawCategory === '尿液常規') return '尿液';
+  const known = LAB_CATEGORY_BY_NAME.get(normName.toLowerCase());
+  if (known) return known;
+  if (/^(?:24h )?U-/.test(normName) || rawCategory === '尿液常規') return '尿液';
   if (rawCategory && (LAB_STANDARD_CATEGORIES as readonly string[]).includes(rawCategory)) return rawCategory;
   return '其他';
 }

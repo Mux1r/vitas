@@ -146,6 +146,19 @@ assert.equal(normalizeLabName('Creatinine 肌酐酸'), 'Cr');
 assert.equal(normalizeLabCategory('Na', '生化'), '電解質');
 assert.equal(normalizeLabCategory('APTT', '血液凝血'), '凝血');
 assert.equal(normalizeLabCategory('ALB/CRE(u)', '生化'), '尿液');
+// 舊資料存的是「生化」「其他」，也要歸到現在的分類；名稱像、其實不同的項目不能認錯
+for (const [raw, name, cat, from] of [
+  ['BUN 尿素氮', 'BUN', 'RFT', '生化'], ['Creatinine', 'Cr', 'RFT', '生化'], ['SGOT (AST)', 'AST', 'LFT', '生化'], ['ALP', 'ALP', 'LFT', '生化'],
+  ['Glucose AC', 'Glu', '生化', '生化'], ['C.R.P', 'CRP', '發炎', '其他'], ['D-Dimer', 'D-dimer', '凝血', '其他'], ['Troponin I', 'Trop I', '心肌', '生化'],
+  ['HBs Ag', 'HBsAg', '感染', '其他'], ['SCC', 'SCC', '其他', '其他'], ['Blood culture', 'Blood culture', '培養', '培養'], ['WBC', 'WBC', 'CBC/DC', 'CBC/DC'],
+  ['CA 125', 'CA 125', '其他', '其他'], ['CA-19-9', 'CA 19-9', '其他', '其他'], ['CA153', 'CA 15-3', '其他', '其他'], ['Alpha-Fetoprotein', 'AFP', '其他', '其他'],
+  ['TSH receptor Ab', 'TSH receptor Ab', '其他', '其他'], ['Na (U)', 'U-Na', '尿液', '生化'], ['Creatinine (U)', 'U-Cr', '尿液', '生化'], ['U-Amylase', 'U-Amylase', '尿液', '尿液'],
+  ['K他命確認(尿液,中山)', 'Ketamine', '其他', '其他'], ['Creatinine(體液)', 'Cr (體液)', '其他', '其他'], ['S-GOT/AST', 'AST', 'LFT', '生化'], ['Bilirubin-direct', 'D-Bil', 'LFT', '生化'], ['Cr (體液)', 'Cr (體液)', '其他', '其他'],
+  ['4小時透析液 Glucose', 'Glu (透析液 4hr)', '其他', '其他'], ['24h urine Na', '24h U-Na', '尿液', '生化'], ['BUN(尿素氮)', 'BUN', 'RFT', '生化'],
+]) {
+  assert.equal(normalizeLabName(raw), name, raw);
+  assert.equal(normalizeLabCategory(name, from), cat, raw);
+}
 
 // 一整串的檢驗拆成一項一筆；看不準的不動
 {

@@ -42,7 +42,7 @@ import {
   loadPatientSyncMeta,
   savePatientSyncMeta,
   normalizeLabName,
-  normalizeLabCategory, splitPanel,
+  normalizeLabCategory, splitPanel, LAB_STANDARD_CATEGORIES,
 } from '../services/hisService';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
 import * as anim from '../motion';
@@ -100,7 +100,7 @@ const TABS: { key: string; label: string; icon: React.ReactNode; badge?: (p: Pat
   },
 ];
 
-const LAB_CATEGORIES = ['CBC/DC', '生化', '凝血', '電解質', '尿液', '培養', '其他'] as const;
+const LAB_CATEGORIES = LAB_STANDARD_CATEGORIES;
 
 const STATUS_OPTIONS = [
   { value: 'Stable',            label: 'Stable',            triggerClass: 'bg-main-50 text-main-700 border-main-200',                dotColor: 'bg-main-500' },

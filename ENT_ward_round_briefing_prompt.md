@@ -97,12 +97,13 @@ labTests[] 每筆＝一個檢驗值(例:WBC、Crea、Na 各一筆):
 - 選填:value 數值、unit 單位、referenceRange、category
 - **value 只放純數字**(如 "7.4"、"1.17"),單位一律另放 unit 欄(如 "mg/dL"、"sec"、"%"),
   不可寫成 "7.4 /uL" 這種把單位塞進 value 的形式。
-- **category 只能從下列七個值擇一**,不得自創:
-  `CBC/DC` / `生化` / `凝血` / `電解質` / `尿液` / `培養` / `其他`
+- **category 只能從下列十二個值擇一**,不得自創:
+  `CBC/DC` / `RFT` / `LFT` / `電解質` / `生化` / `發炎` / `凝血` / `心肌` / `感染` / `尿液` / `培養` / `其他`
   - WBC、RBC、Hb、Ht、Plt、Seg… → `CBC/DC`
-  - BUN、Crea、eGFR、SGOT、SGPT、Glucose、Ca、Alb → `生化`
-  - Na、K、Cl、Mg、P → `電解質`
-  - PT、INR、APTT → `凝血`
+  - BUN、Crea、eGFR → `RFT`;SGOT、SGPT、ALP、GGT、Bilirubin、Alb → `LFT`
+  - Na、K、Cl、Ca、Mg、P → `電解質`;Glucose、HbA1c、血脂、尿酸 → `生化`
+  - CRP、PCT、ESR → `發炎`;PT、INR、APTT → `凝血`;Troponin、CK-MB、CPK → `心肌`
+  - HBsAg、Anti-HCV、HIV、RPR → `感染`
   - U/A → `尿液`;細菌培養 → `培養`;其餘 → `其他`
 - 只有異常才加:isAbnormal:true、abnormalDir "H" 或 "L"。
   凡原始 lab data 之參考範圍顯示偏高/偏低/異常者,必須標 isAbnormal 與 abnormalDir。

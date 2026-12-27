@@ -53,6 +53,7 @@ npx tsx src/components/Markdown.check.tsx
 - [App.tsx](src/App.tsx) — 唯一的資料層。`onSnapshot` 訂閱 `patients` 即時同步，所有 Firestore 寫入都在這裡；子元件透過 callback 往上報。也負責病患列表、排序、批次選取、出院流程。
 - [PatientDetails.tsx](src/components/PatientDetails.tsx) — 分頁式病患詳情（交班 / 用藥 / 檢驗 / 檢查 / 查房）。查房頁只有待辦清單，評估項目的 UI 已移除；`ENTChecklist` 的評估欄位仍會被匯入與保存。
 - [exams.ts](src/exams.ts) — 檢查分頁的分類（X光/CT/MRI/PET/超音波/內視鏡/心電圖/病理/其他）。`Examination.category` 沒填時 `examCategory()` 從檢查名稱猜，舊資料靠這個歸位；prompt 也要求 AI 輸出這個欄位，兩邊的分類清單要一致。
+- [hisService.ts](src/services/hisService.ts) 的 `normalizeLabName`／`normalizeLabCategory` — 檢驗名稱與分類，和 `his-bridge` 的 `MoClientCore.cs` 是同一份規則。改之前先讀 `his-bridge` 的 `LAB_RULES.md`，兩邊一起改。
 - [todos.ts](src/todos.ts) — 查房待辦的純邏輯（`allTodos` 不分天累積、`isBlankCheck`、`ASSESS_KEYS`）。獨立成一支是因為 `PatientDetails.tsx` import 了 `.md?raw`，check 檔用 tsx 直接跑會炸。
 - [TodaySchedule.tsx](src/components/TodaySchedule.tsx) — 本週手術行事曆 + 跨日累積的未完成 checklist。`weekOps` / `pendingTodos` 是純函式並 export，給 check 檔用。
 - [detailSync.ts](src/detailSync.ts) — 院內系統匯入後的背景抓詳情（佇列、合併時不蓋掉手動修改）。名單先寫入並關窗，詳情由 App 逐位補上；結果、進度、重試與撤銷都在 [ImportToast.tsx](src/components/ImportToast.tsx)。

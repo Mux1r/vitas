@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.13.0',
+    date: '2026-12-27',
+    items: ['檢驗改用常用的分類：CBC/DC、RFT、LFT、電解質、生化、發炎、凝血、心肌、感染、尿液，少見的放「其他」。', '修正名稱相近的檢驗被認錯：CA 125 當成血鈣、K他命當成血鉀、體液和尿液的 Cr 當成血液數值等。'],
+  },
+  {
     version: '1.12.51',
     date: '2026-12-27',
     items: ['U/A、Stool Routine 這種一整串的檢驗，每個細項各自一欄，不再擠在同一格。'],
