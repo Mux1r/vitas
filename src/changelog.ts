@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.12.50',
+    date: '2026-12-27',
+    items: ['U/A 每個細項各自一欄，不再全部擠在同一格。'],
+  },
+  {
     version: '1.12.49',
     date: '2026-12-27',
     items: ['解鎖後標誌飛到左上角不再閃爍，全程完整。'],

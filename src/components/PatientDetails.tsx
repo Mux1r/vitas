@@ -42,7 +42,7 @@ import {
   loadPatientSyncMeta,
   savePatientSyncMeta,
   normalizeLabName,
-  normalizeLabCategory,
+  normalizeLabCategory, splitUrinalysis,
 } from '../services/hisService';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
 import * as anim from '../motion';
@@ -1665,13 +1665,13 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                             .map(cat => {
                               const catItems = displayed.filter(l => catOf(l) === cat);
                               if (!catItems.length) return null;
-                              const testNames = [...new Set(catItems.map(l => normNameOf(l)))];
+                              const cells = catItems.flatMap(l => splitUrinalysis(l).map(c => ({ name: c === l ? normNameOf(l) : c.name, lab: c })));
+                              const testNames = [...new Set(cells.map(c => c.name))];
                               const dates = [...new Set(catItems.map(l => l.orderedDate))].sort();
                               const lookup = new Map<string, Map<string, LabTest>>();
-                              for (const lab of catItems) {
-                                const nm = normNameOf(lab);
+                              for (const { name, lab } of cells) {
                                 if (!lookup.has(lab.orderedDate)) lookup.set(lab.orderedDate, new Map());
-                                lookup.get(lab.orderedDate)!.set(nm, lab);
+                                lookup.get(lab.orderedDate)!.set(name, lab);
                               }
                               return { cat, catItems, testNames, dates, lookup };
                             })
@@ -1685,7 +1685,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                             'text-natural-800 font-medium';
 
                           const openLabMenu = (lab: LabTest, displayName: string, cat: string, date: string, catItems: LabTest[], el: HTMLElement) => {
-                            if (activeLabMenu?.lab.id === lab.id) {
+                            if (activeLabMenu?.lab.id === lab.id && activeLabMenu.displayName === displayName) {
                               setActiveLabMenu(null);
                               return;
                             }
@@ -1716,7 +1716,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                           </td>
                                           {testNames.map(name => {
                                             const lab = lookup.get(date)?.get(name);
-                                            const isSelected = Boolean(lab && activeLabMenu?.lab.id === lab.id);
+                                            const isSelected = Boolean(lab && activeLabMenu?.lab.id === lab.id && activeLabMenu.displayName === name);
                                             return (
                                               <td key={name} className="py-1 px-2">
                                                 {lab ? (
@@ -2433,9 +2433,9 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <button
                   type="button"
                   onClick={() => {
-                    const target = activeLabMenu.lab;
+                    const target = patient.labTests.find(l => l.id === activeLabMenu.lab.id); // U/A 的細項要改原本那一整筆
                     setActiveLabMenu(null);
-                    openEditLab(target);
+                    if (target) openEditLab(target);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-main-50 hover:bg-main-100 text-[11px] font-bold text-main-700 cursor-pointer"
                 >
@@ -2445,8 +2445,8 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <button
                   type="button"
                   onClick={() => {
-                    const id = activeLabMenu.lab.id;
-                    const nm = activeLabMenu.displayName;
+                    const { id, rawName } = activeLabMenu.lab;
+                    const nm = rawName === 'U/A' ? rawName : activeLabMenu.displayName;
                     setActiveLabMenu(null);
                     deleteLab(id, nm);
                   }}

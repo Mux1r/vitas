@@ -78,6 +78,8 @@ export function createSeedPatients(): Patient[] {
         },
       ],
       labTests: [
+        { id: 'ua1', name: 'U/A', orderedDate: yesterday, resultDate: yesterday, value: 'Sp.Gr.:1.015, pH:5.5, Protein:-, Glucose:-, Ketone:-, Bilirubin:-, OB:-, Nitrite:-, Leukocyte:-, RBC:0～2/HPF, WBC:0～5/HPF', status: 'resulted', category: '尿液' },
+        { id: 'ua2', name: 'U/A', orderedDate: today, resultDate: today, value: 'Sp.Gr.:1.020, pH:6.0, Protein:1+(30), Glucose:-, Ketone:-, Bilirubin:-, OB:2+, Nitrite:-, Leukocyte:1+, RBC:6～10/HPF, WBC:11～20/HPF, Bacteria:few', status: 'resulted', category: '尿液' },
         {
           id: 'l1',
           name: 'WBC',

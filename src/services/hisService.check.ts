@@ -4,6 +4,7 @@ import {
   mergeHisDetailIntoPatient,
   computeClinicalDataHash,
   splitDiagnosisProblems,
+  splitUrinalysis,
   extractBriefingDiagnosis,
   applyAiDiagnosisToPatient,
   normalizeLabName,
@@ -145,6 +146,17 @@ assert.equal(normalizeLabName('Creatinine 肌酐酸'), 'Cr');
 assert.equal(normalizeLabCategory('Na', '生化'), '電解質');
 assert.equal(normalizeLabCategory('APTT', '血液凝血'), '凝血');
 assert.equal(normalizeLabCategory('ALB/CRE(u)', '生化'), '尿液');
+
+// U/A 一整串拆成一項一筆；拆不開、還沒報告或其他檢驗不動
+{
+  const ua = (value?: string, name = 'U/A') => splitUrinalysis({ id: 'u', name, orderedDate: '2026-12-10', value, status: value ? 'resulted' : 'pending', category: '尿液' });
+  const text = 'Sp.Gr.:1.015, pH:5.5, Protein:-, Glucose:-, Ketone:-, Bilirubin:-, OB:-, Nitrite:-, Leukocyte:-, RBC:0～2/HPF, WBC:0～5/HPF';
+  assert.equal(ua(text).length, 11);
+  assert.equal(ua(text).map(l => `${l.name}:${l.value}`).join(', '), text);
+  assert.deepEqual(ua('Protein:1+(30), Bacteria:few, mixed, WBC:>100/HPF').map(l => l.value), ['1+(30)', 'few, mixed', '>100/HPF']);
+  assert.deepEqual(ua('pH：5.5，OB:').map(l => [l.name, l.value]), [['pH', '5.5'], ['OB', '']]);
+  assert.deepEqual([ua('normal'), ua(), ua('pH:5.5, OB:-', 'Stool Routine')].map(l => l.length), [1, 1, 1]);
+}
 
 const oldLabPatient: Patient = {
   ...basePatient,

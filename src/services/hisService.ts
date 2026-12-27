@@ -522,6 +522,13 @@ export function normalizeLabCategory(normName: string, rawCategory?: string): st
   return '其他';
 }
 
+/** U/A 是一整串「Sp.Gr.:1.015, pH:5.5, …」，拆成一項一筆給表格分欄；其他檢驗或拆不開的原樣回傳 */
+export function splitUrinalysis(lab: LabTest): LabTest[] {
+  if (normalizeLabName(lab.name) !== 'U/A') return [lab];
+  const items = (lab.value || '').split(/[,，]\s*(?=[^,，:：]+[:：])/).map(p => p.match(/^\s*([^:：]+?)\s*[:：]\s*(.*?)\s*$/));
+  return items.length > 1 && items.every(m => m) ? items.map(m => ({ ...lab, name: m![1], rawName: 'U/A', value: m![2] })) : [lab];
+}
+
 export function splitDiagnosisProblems(diagnosis?: string, problems?: string[]): { primary: string; all: string[] } {
   const seen = new Set<string>();
   const all: string[] = [];
