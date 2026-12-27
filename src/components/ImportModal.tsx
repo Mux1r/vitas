@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PatientForm from './PatientForm';
 import FolderShape from './FolderShape';
-import Select from './Select';
+import Select, { CodePill } from './Select';
 import { Patient, Gender } from '../types';
 import { X, Clipboard, ImageIcon, Loader2, Check, Plus, RefreshCw, Settings2, Building2 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -285,14 +285,14 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
                   <Select
                     label="科別"
                     value={hisCfg.division}
-                    options={hisDivs.length ? hisDivs.map(d => ({ value: d.code, label: `${d.fullName} ${d.code}` })) : [{ value: hisCfg.division, label: `耳鼻喉科 ${hisCfg.division}` }]}
+                    options={hisDivs.length ? hisDivs.map(d => ({ value: d.code, code: d.code, label: d.fullName })) : [{ value: hisCfg.division, code: hisCfg.division, label: '耳鼻喉科' }]}
                     onChange={handleHisDivChange}
                     className="w-full min-w-0 sm:flex-1 px-3 py-2.5 text-xs font-bold text-natural-800"
                   />
                   <Select
                     label="主治醫師"
                     value={hisCfg.doctorCode}
-                    options={[{ value: '', label: '全部主治醫師' }, ...hisDocs.map(d => ({ value: d.code, label: d.name }))]}
+                    options={[{ value: '', label: '全部主治醫師' }, ...hisDocs.map(d => ({ value: d.code, code: d.code, label: d.name }))]}
                     onChange={handleHisDrChange}
                     className="w-full min-w-0 sm:flex-1 px-3 py-2.5 text-xs font-bold text-natural-800"
                   />
@@ -444,7 +444,10 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
                               <td className="px-2 py-2">{row.gender === 'Female' ? '女' : '男'} {row.age}</td>
                               <td className="px-2 py-2 font-mono text-natural-500">{row.admissionDate}</td>
                               <td className="px-2 py-2 text-natural-600">
-                                {row.doctorName || row.doctorCode}
+                                <span className="inline-flex items-center gap-1.5">
+                                  {row.doctorCode && <CodePill code={row.doctorCode} />}
+                                  {row.doctorName}
+                                </span>
                                 {row.isSecondary && (
                                   <span
                                     title={row.secondaryDoctorNames?.length ? `二線主治：${row.secondaryDoctorNames.join('、')}` : '二線主治'}
