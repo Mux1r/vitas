@@ -76,6 +76,7 @@ Tailwind v4，`@theme` 色票定義在 [index.css](src/index.css)：`natural-*`�
 - [index.css](src/index.css) 的 `@font-face` 固定使用 `font-family: "HospitalEUDC"; unicode-range: U+E000-F8FF; font-display: swap;`，並依序提供 `wpb005`、`wpb128`、`wpb265`、`wpi018` 與 `127.0.0.1:8080` 備援。
 - `--font-sans`、`--font-serif`、`--font-mono` 以及任何新增的 `font-family` 一律將 `"HospitalEUDC"` 放在**第一順位**，不可排在 `"JetBrains Mono"` 或系統字型之後，避免系統字型搶先渲染 `U+E000–U+F8FF` 造成破字或不一致。
 - Noto Sans TC 平常不附「䪸侰秢譩」這種少見字，會退回系統字型、粗細對不上。[index.css](src/index.css) 另有一行 `@import` 用 `text=` 指定要這些字；造字對照表多了少見字時一起加。
+- 造字對照、缺字補法的完整規則見 `his-bridge` 的 `HANDOVER.md` 8.3：造字一律由 HIS Bridge 轉成標準字，前端不做對照表；[src/index.css](src/index.css) 另有一行 `text=` 補 Noto Sans TC 缺的字，要和其他專案一致。
 
 ## 慣例
 

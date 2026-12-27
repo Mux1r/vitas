@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.13.2',
+    date: '2026-12-28',
+    items: ['匯入的科別和主治醫師選單，打開才顯示代碼，收起時名稱不再被截斷。'],
+  },
+  {
     version: '1.13.1',
     date: '2026-12-27',
     items: ['匯入時科別代號和主治醫師的員工代碼放在名稱前面，比較好找。', '醫師姓名裡的「䪸」改成和其他字同一種字型。'],

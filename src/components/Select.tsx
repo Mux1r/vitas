@@ -12,7 +12,7 @@ export const CodePill = ({ code, on = false }: { code: string; on?: boolean }) =
 interface Props<T extends string> {
   label: string; // 給螢幕閱讀器
   value: T;
-  options: readonly { value: T; label: string; code?: string }[]; // code：名稱前面的小膠囊
+  options: readonly { value: T; label: string; code?: string }[]; // code：名稱前面的小膠囊，打開選單才顯示，收起時位置留給名稱
   onChange: (value: T) => void;
   className?: string;
 }
@@ -61,7 +61,6 @@ export default function Select<T extends string>({ label, value, options, onChan
         onClick={open}
         className={`flex items-center gap-2 field border rounded-xl text-left ${className}`}
       >
-        {current?.code && <CodePill code={current.code} />}
         <span className="flex-1 min-w-0 truncate">{current?.label ?? label}</span>
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-natural-400" />
       </button>
