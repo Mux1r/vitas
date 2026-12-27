@@ -522,11 +522,15 @@ export function normalizeLabCategory(normName: string, rawCategory?: string): st
   return '其他';
 }
 
-/** U/A 是一整串「Sp.Gr.:1.015, pH:5.5, …」，拆成一項一筆給表格分欄；其他檢驗或拆不開的原樣回傳 */
-export function splitUrinalysis(lab: LabTest): LabTest[] {
-  if (normalizeLabName(lab.name) !== 'U/A') return [lab];
-  const items = (lab.value || '').split(/[,，]\s*(?=[^,，:：]+[:：])/).map(p => p.match(/^\s*([^:：]+?)\s*[:：]\s*(.*?)\s*$/));
-  return items.length > 1 && items.every(m => m) ? items.map(m => ({ ...lab, name: m![1], rawName: 'U/A', value: m![2] })) : [lab];
+/**
+ * 「Sp.Gr.:1.015, pH:5.5, …」這種一整串的檢驗（U/A、Stool Routine…）拆成一項一筆給表格分欄。
+ * 效價「RPR 1:32, TPPA 1:640」也拆。看不準的原樣回傳：不是每段都有項目名、同名項目、太長的文字報告。
+ */
+export function splitPanel(lab: LabTest): LabTest[] {
+  const items = (lab.value || '').split(/[,，;；\n]\s*(?=[^,，;；:：\n]+[:：])/).map(p =>
+    p.match(/^\s*([a-z][^:：]{0,29}?)\s+(1:\d+\S*)\s*$/i) || p.match(/^\s*([a-z\u4e00-\u9fff][^:：]{0,29}?)\s*[:：]\s*(.{0,40}?)\s*$/i));
+  const ok = items.length > 1 && items.every(m => m && !/\s\d+$/.test(m[1])) && new Set(items.map(m => m![1])).size === items.length;
+  return ok ? items.map(m => ({ ...lab, name: m![1], rawName: normalizeLabName(lab.name), value: m![2] })) : [lab];
 }
 
 export function splitDiagnosisProblems(diagnosis?: string, problems?: string[]): { primary: string; all: string[] } {

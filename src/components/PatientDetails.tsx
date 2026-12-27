@@ -42,7 +42,7 @@ import {
   loadPatientSyncMeta,
   savePatientSyncMeta,
   normalizeLabName,
-  normalizeLabCategory, splitUrinalysis,
+  normalizeLabCategory, splitPanel,
 } from '../services/hisService';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
 import * as anim from '../motion';
@@ -1661,21 +1661,33 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                           // 每筆資料仍保留各自的 referenceRange 與 abnormalDir 供判讀與彈窗檢視
                           const normNameOf = (l: LabTest) => normalizeLabName(l.name) || l.name;
                           const catOf = (l: LabTest) => normalizeLabCategory(normNameOf(l), l.category);
-                          const grouped = LAB_CATEGORIES
-                            .map(cat => {
-                              const catItems = displayed.filter(l => catOf(l) === cat);
-                              if (!catItems.length) return null;
-                              const cells = catItems.flatMap(l => splitUrinalysis(l).map(c => ({ name: c === l ? normNameOf(l) : c.name, lab: c })));
-                              const testNames = [...new Set(cells.map(c => c.name))];
-                              const dates = [...new Set(catItems.map(l => l.orderedDate))].sort();
-                              const lookup = new Map<string, Map<string, LabTest>>();
-                              for (const { name, lab } of cells) {
-                                if (!lookup.has(lab.orderedDate)) lookup.set(lab.orderedDate, new Map());
-                                lookup.get(lab.orderedDate)!.set(name, lab);
-                              }
-                              return { cat, catItems, testNames, dates, lookup };
-                            })
-                            .filter(Boolean) as { cat: string; catItems: LabTest[]; testNames: string[]; dates: string[]; lookup: Map<string, Map<string, LabTest>> }[];
+                          const tableOf = (cat: string, catItems: LabTest[]) => {
+                            const cells = catItems.flatMap(l => splitPanel(l).map(c => ({ name: c === l ? normNameOf(l) : c.name, lab: c })));
+                            const testNames = [...new Set(cells.map(c => c.name))];
+                            // TPPA 固定排在 RPR 右邊，兩個一起看
+                            if (testNames.includes('RPR') && testNames.includes('TPPA')) {
+                              testNames.splice(testNames.indexOf('TPPA'), 1);
+                              testNames.splice(testNames.indexOf('RPR') + 1, 0, 'TPPA');
+                            }
+                            const dates = [...new Set(catItems.map(l => l.orderedDate))].sort();
+                            const lookup = new Map<string, Map<string, LabTest>>();
+                            for (const { name, lab } of cells) {
+                              if (!lookup.has(lab.orderedDate)) lookup.set(lab.orderedDate, new Map());
+                              lookup.get(lab.orderedDate)!.set(name, lab);
+                            }
+                            return { cat, catItems, testNames, dates, lookup };
+                          };
+                          // 一整串的檢驗自成一張表，裡面的 RBC、WBC 才不會和同類的混在一起；
+                          // U/A 就用「尿液」那張，細項包含自己的（RPR 那筆寫著 RPR、TPPA）留在原分類
+                          const isPanel = (l: LabTest) => {
+                            const name = normNameOf(l), items = splitPanel(l);
+                            return name !== 'U/A' && items.length > 1 && !items.some(c => c.name === name);
+                          };
+                          const panels = new Set(displayed.filter(isPanel).map(normNameOf));
+                          const grouped = [
+                            ...LAB_CATEGORIES.map(cat => tableOf(cat, displayed.filter(l => catOf(l) === cat && !panels.has(normNameOf(l))))),
+                            ...[...panels].map(name => tableOf(name, displayed.filter(l => normNameOf(l) === name))),
+                          ].filter(g => g.catItems.length);
 
                           // 高低值僅以顏色呈現（不加箭頭）
                           const valColor = (lab: LabTest) =>
@@ -2433,7 +2445,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <button
                   type="button"
                   onClick={() => {
-                    const target = patient.labTests.find(l => l.id === activeLabMenu.lab.id); // U/A 的細項要改原本那一整筆
+                    const target = patient.labTests.find(l => l.id === activeLabMenu.lab.id); // 拆開的細項要改原本那一整筆
                     setActiveLabMenu(null);
                     if (target) openEditLab(target);
                   }}
@@ -2445,10 +2457,9 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 <button
                   type="button"
                   onClick={() => {
-                    const { id, rawName } = activeLabMenu.lab;
-                    const nm = rawName === 'U/A' ? rawName : activeLabMenu.displayName;
+                    const target = patient.labTests.find(l => l.id === activeLabMenu.lab.id);
                     setActiveLabMenu(null);
-                    deleteLab(id, nm);
+                    if (target) deleteLab(target.id, normalizeLabName(target.name) || target.name);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-alert-50 hover:bg-alert-100 text-[11px] font-bold text-alert-600 cursor-pointer"
                 >
@@ -2542,7 +2553,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
       <AnimatePresence>
         {actionToast && (
           <motion.div {...anim.rise}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-natural-900/90 text-white text-xs font-bold shadow-md flex items-center gap-1.5 pointer-events-none"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-natural-900/90 text-natural-50 text-xs font-bold shadow-md flex items-center gap-1.5 pointer-events-none"
           >
             <CheckIcon className="w-3.5 h-3.5 text-main-400" />
             <span>{actionToast}</span>

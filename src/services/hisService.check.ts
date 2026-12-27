@@ -4,7 +4,7 @@ import {
   mergeHisDetailIntoPatient,
   computeClinicalDataHash,
   splitDiagnosisProblems,
-  splitUrinalysis,
+  splitPanel,
   extractBriefingDiagnosis,
   applyAiDiagnosisToPatient,
   normalizeLabName,
@@ -147,15 +147,19 @@ assert.equal(normalizeLabCategory('Na', '生化'), '電解質');
 assert.equal(normalizeLabCategory('APTT', '血液凝血'), '凝血');
 assert.equal(normalizeLabCategory('ALB/CRE(u)', '生化'), '尿液');
 
-// U/A 一整串拆成一項一筆；拆不開、還沒報告或其他檢驗不動
+// 一整串的檢驗拆成一項一筆；看不準的不動
 {
-  const ua = (value?: string, name = 'U/A') => splitUrinalysis({ id: 'u', name, orderedDate: '2026-12-10', value, status: value ? 'resulted' : 'pending', category: '尿液' });
+  const split = (value?: string, name = 'U/A') => splitPanel({ id: 'u', name, orderedDate: '2026-12-10', value, status: value ? 'resulted' : 'pending' }).map(l => `${l.name}:${l.value}`);
   const text = 'Sp.Gr.:1.015, pH:5.5, Protein:-, Glucose:-, Ketone:-, Bilirubin:-, OB:-, Nitrite:-, Leukocyte:-, RBC:0～2/HPF, WBC:0～5/HPF';
-  assert.equal(ua(text).length, 11);
-  assert.equal(ua(text).map(l => `${l.name}:${l.value}`).join(', '), text);
-  assert.deepEqual(ua('Protein:1+(30), Bacteria:few, mixed, WBC:>100/HPF').map(l => l.value), ['1+(30)', 'few, mixed', '>100/HPF']);
-  assert.deepEqual(ua('pH：5.5，OB:').map(l => [l.name, l.value]), [['pH', '5.5'], ['OB', '']]);
-  assert.deepEqual([ua('normal'), ua(), ua('pH:5.5, OB:-', 'Stool Routine')].map(l => l.length), [1, 1, 1]);
+  assert.equal(split(text).join(', '), text);
+  assert.deepEqual(split('Color:Brown, Consistency:Soft, OB:-, Mucus:-, Pus:-, RBC:0～2/HPF', 'Stool Routine').length, 6);
+  assert.deepEqual(split('Protein:1+(30), Bacteria:few, mixed, WBC:>100/HPF'), ['Protein:1+(30)', 'Bacteria:few, mixed', 'WBC:>100/HPF']);
+  assert.deepEqual(split('pH：5.5；顏色：黃\nCA125:12', 'X'), ['pH:5.5', '顏色:黃', 'CA125:12']);
+  assert.deepEqual(split('RPR 1:32, TPPA 1:640(+)', 'RPR'), ['RPR:1:32', 'TPPA:1:640(+)']);
+  assert.deepEqual(split('RPR:Nonreactive, TPPA:1:80', 'RPR'), ['RPR:Nonreactive', 'TPPA:1:80']);
+  for (const v of ['13.2', 'normal', '1:80, 1:160', 'CA 125:12, CEA:3', 'Growth:E. coli, Growth:S. aureus', 'Note: see report', `Gram:${'x'.repeat(60)}, Growth:heavy`, 'No growth, final report: pending'])
+    assert.deepEqual(split(v, 'X'), [`X:${v}`]);
+  assert.equal(split().length, 1);
 }
 
 const oldLabPatient: Patient = {

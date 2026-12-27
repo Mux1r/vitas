@@ -1,8 +1,8 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
-    version: '1.12.50',
+    version: '1.12.51',
     date: '2026-12-27',
-    items: ['U/A 每個細項各自一欄，不再全部擠在同一格。'],
+    items: ['U/A、Stool Routine 這種一整串的檢驗，每個細項各自一欄，不再擠在同一格。'],
   },
   {
     version: '1.12.49',

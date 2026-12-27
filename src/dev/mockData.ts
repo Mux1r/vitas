@@ -79,6 +79,11 @@ export function createSeedPatients(): Patient[] {
       ],
       labTests: [
         { id: 'ua1', name: 'U/A', orderedDate: yesterday, resultDate: yesterday, value: 'Sp.Gr.:1.015, pH:5.5, Protein:-, Glucose:-, Ketone:-, Bilirubin:-, OB:-, Nitrite:-, Leukocyte:-, RBC:0～2/HPF, WBC:0～5/HPF', status: 'resulted', category: '尿液' },
+        { id: 'sto1', name: 'Stool Routine', orderedDate: today, resultDate: today, value: 'Color:Brown, Consistency:Soft, OB:1+, Mucus:-, Pus:-, RBC:0～2/HPF, WBC:0～2/HPF', status: 'resulted', category: '其他' },
+        { id: 'tp0', name: 'TPPA', orderedDate: yesterday, resultDate: yesterday, value: '1:320', status: 'resulted', category: '其他' },
+        { id: 'hiv0', name: 'HIV', orderedDate: yesterday, resultDate: yesterday, value: 'Nonreactive', status: 'resulted', category: '其他' },
+        { id: 'rpr0', name: 'RPR', orderedDate: yesterday, resultDate: yesterday, value: '1:16', status: 'resulted', category: '其他' },
+        { id: 'rpr1', name: 'RPR', orderedDate: today, resultDate: today, value: 'RPR 1:32, TPPA 1:640', status: 'resulted', category: '其他' },
         { id: 'ua2', name: 'U/A', orderedDate: today, resultDate: today, value: 'Sp.Gr.:1.020, pH:6.0, Protein:1+(30), Glucose:-, Ketone:-, Bilirubin:-, OB:2+, Nitrite:-, Leukocyte:1+, RBC:6～10/HPF, WBC:11～20/HPF, Bacteria:few', status: 'resulted', category: '尿液' },
         {
           id: 'l1',
