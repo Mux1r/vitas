@@ -2,6 +2,7 @@
 import FolderShape from './FolderShape';
 import PacsViewerModal from './PacsViewerModal';
 import SpeechRoundModal from './SpeechRoundModal';
+import { isSpeechLabEnabled } from '../services/speechLabService';
 import {
   ClipboardList,
   Mic,
@@ -297,6 +298,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   const [briefingCopied, setBriefingCopied] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [speechOpen, setSpeechOpen] = useState(false);
+  const speechEnabled = isSpeechLabEnabled();
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
   const [pendingMerged, setPendingMerged] = useState<Patient | null>(null);
   const [checksInfo, setChecksInfo] = useState<{ added: number; updated: number } | null>(null);
@@ -1301,14 +1303,16 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
           <div className={tabCardClass}>
             {tabBar(null, day => (nursing?.byDate?.[day] ? 1 : 0), (
               <>
-                <button
-                  onClick={() => setSpeechOpen(true)}
-                  title="查房語音"
-                  aria-label="查房語音"
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
-                >
-                  <Mic className="w-4 h-4" />
-                </button>
+                {speechEnabled && (
+                  <button
+                    onClick={() => setSpeechOpen(true)}
+                    title="查房語音"
+                    aria-label="查房語音"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
+                  >
+                    <Mic className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => { navigator.clipboard.writeText(patient.briefing || ''); setBriefingCopied(true); setTimeout(() => setBriefingCopied(false), 1500); }}
                   title="複製"
@@ -1334,7 +1338,11 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setImportOpen(false)} />
                           <motion.div {...anim.menu} role="menu" className="absolute top-full right-0 mt-1.5 p-1.5 w-40 glass [--tone:var(--sheet)] rounded-[22px] z-50">
-                            {([['查房語音', Mic, () => setSpeechOpen(true)], ['GMR 產生', Sparkles, handleDirectGmrBriefing], ['貼上 JSON', ClipboardPaste, onOpenJson]] as const).map(([label, Icon, run]) => (
+                            {([
+                              ...(speechEnabled ? [['查房語音', Mic, () => setSpeechOpen(true)] as const] : []),
+                              ['GMR 產生', Sparkles, handleDirectGmrBriefing] as const,
+                              ['貼上 JSON', ClipboardPaste, onOpenJson] as const,
+                            ]).map(([label, Icon, run]) => (
                               <button
                                 key={label}
                                 role="menuitem"
@@ -1949,14 +1957,16 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             {tabBar(
               () => addNote(shownCheck.id),
               day => patient.dailyChecks.some(c => dayOf(c.date) === day) ? 1 : 0,
-              <button
-                onClick={() => setSpeechOpen(true)}
-                title="查房語音"
-                aria-label="查房語音"
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
-              >
-                <Mic className="w-4 h-4" />
-              </button>,
+              speechEnabled ? (
+                <button
+                  onClick={() => setSpeechOpen(true)}
+                  title="查房語音"
+                  aria-label="查房語音"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+              ) : undefined,
               selectedCheck ? (
                 <button
                   onClick={() => {
@@ -2622,6 +2632,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
       )}
 
       {/* ── 查房語音 (SpeechLab + AI) ── */}
+      {speechEnabled && (
       <SpeechRoundModal
         open={speechOpen}
         patient={patient}
@@ -2671,6 +2682,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
           onUpdate(nextPatient);
         }}
       />
+      )}
 
       {/* ── 操作提示 Toast ── */}
       <AnimatePresence>
