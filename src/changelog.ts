@@ -1,5 +1,13 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.17.0',
+    date: '2026-12-29',
+    items: [
+      '串接院內 SpeechLab 語音轉文字：病患「交班」與「Daily Round」頁新增「查房語音」，支援麥克風錄音或上傳音檔。',
+      '查房語音可一鍵結合病歷資料，以 Vitas 專屬格式（或 SpeechLab 模板）透過 AI 生成交班摘要與今日待辦並直接套用。',
+    ],
+  },
+  {
     version: '1.16.1',
     date: '2026-12-28',
     items: ['登入前的選圖示和安裝步驟視窗可以按 Esc 關閉。'],

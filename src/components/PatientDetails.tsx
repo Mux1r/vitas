@@ -1,8 +1,10 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import FolderShape from './FolderShape';
 import PacsViewerModal from './PacsViewerModal';
+import SpeechRoundModal from './SpeechRoundModal';
 import {
   ClipboardList,
+  Mic,
   DoorOpen,
   FileText,
   Plus,
@@ -294,6 +296,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   };
   const [briefingCopied, setBriefingCopied] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [speechOpen, setSpeechOpen] = useState(false);
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
   const [pendingMerged, setPendingMerged] = useState<Patient | null>(null);
   const [checksInfo, setChecksInfo] = useState<{ added: number; updated: number } | null>(null);
@@ -1299,6 +1302,14 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             {tabBar(null, day => (nursing?.byDate?.[day] ? 1 : 0), (
               <>
                 <button
+                  onClick={() => setSpeechOpen(true)}
+                  title="查房語音"
+                  aria-label="查房語音"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+                <button
                   onClick={() => { navigator.clipboard.writeText(patient.briefing || ''); setBriefingCopied(true); setTimeout(() => setBriefingCopied(false), 1500); }}
                   title="複製"
                   className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
@@ -1323,7 +1334,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setImportOpen(false)} />
                           <motion.div {...anim.menu} role="menu" className="absolute top-full right-0 mt-1.5 p-1.5 w-40 glass [--tone:var(--sheet)] rounded-[22px] z-50">
-                            {([['GMR 產生', Sparkles, handleDirectGmrBriefing], ['貼上 JSON', ClipboardPaste, onOpenJson]] as const).map(([label, Icon, run]) => (
+                            {([['查房語音', Mic, () => setSpeechOpen(true)], ['GMR 產生', Sparkles, handleDirectGmrBriefing], ['貼上 JSON', ClipboardPaste, onOpenJson]] as const).map(([label, Icon, run]) => (
                               <button
                                 key={label}
                                 role="menuitem"
@@ -1938,7 +1949,14 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             {tabBar(
               () => addNote(shownCheck.id),
               day => patient.dailyChecks.some(c => dayOf(c.date) === day) ? 1 : 0,
-              undefined,
+              <button
+                onClick={() => setSpeechOpen(true)}
+                title="查房語音"
+                aria-label="查房語音"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-main-600 hover:bg-main-50"
+              >
+                <Mic className="w-4 h-4" />
+              </button>,
               selectedCheck ? (
                 <button
                   onClick={() => {
@@ -2602,6 +2620,57 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
           onClose={() => setPacsTarget(null)}
         />
       )}
+
+      {/* ── 查房語音 (SpeechLab + AI) ── */}
+      <SpeechRoundModal
+        open={speechOpen}
+        patient={patient}
+        briefingPrompt={BRIEFING_PROMPT}
+        onClose={() => setSpeechOpen(false)}
+        onApply={({ briefing, aiDiagnosis, todos }) => {
+          let nextChecks = patient.dailyChecks;
+          if (todos && todos.length > 0) {
+            const targetDay = todayStr;
+            const existing = nextChecks.find(c => dayOf(c.date) === targetDay);
+            const newNotes = todos.map(text => ({ text, completed: false }));
+            if (existing) {
+              const existingTexts = new Set(existing.notes.map(n => n.text.trim()));
+              const deduped = newNotes.filter(n => !existingTexts.has(n.text.trim()));
+              if (deduped.length > 0) {
+                nextChecks = nextChecks.map(c =>
+                  c.id === existing.id ? { ...c, notes: [...c.notes, ...deduped] } : c
+                );
+              }
+            } else {
+              nextChecks = [
+                ...nextChecks,
+                {
+                  id: crypto.randomUUID(),
+                  date: new Date(`${targetDay}T${format(new Date(), 'HH:mm')}`).toISOString(),
+                  notes: newNotes,
+                },
+              ];
+            }
+          }
+          const nextDiagnosis = aiDiagnosis
+            ? applyAiDiagnosisToPatient(patient.diagnosis, patient.problems, aiDiagnosis)
+            : patient.diagnosis;
+          const nextPatient: Patient = {
+            ...patient,
+            ...(briefing ? { briefing } : {}),
+            ...(aiDiagnosis ? { diagnosis: nextDiagnosis } : {}),
+            dailyChecks: nextChecks,
+          };
+          if (briefing) {
+            savePatientSyncMeta(patient.id, {
+              briefingUpdatedAt: new Date().toISOString(),
+              briefingDataHash: computeClinicalDataHash(nextPatient),
+              ...(aiDiagnosis ? { aiDiagnosis } : {}),
+            });
+          }
+          onUpdate(nextPatient);
+        }}
+      />
 
       {/* ── 操作提示 Toast ── */}
       <AnimatePresence>
