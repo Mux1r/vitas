@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   ChevronLeft,
@@ -36,9 +36,10 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
   const [nodeUrl, setNodeUrl] = useState('');
   const [idx, setIdx] = useState(0);
 
-  const images = activeSeriesId === 'ALL'
-    ? allImages
-    : (series.find(s => s.id === activeSeriesId)?.images || allImages);
+  const images = useMemo(
+    () => (activeSeriesId === 'ALL' ? allImages : (series.find(s => s.id === activeSeriesId)?.images || allImages)),
+    [activeSeriesId, allImages, series]
+  );
   const [imgSrc, setImgSrc] = useState<string | null>(null);
   const [imgLoading, setImgLoading] = useState(false);
 
@@ -53,6 +54,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
 
   const blobCacheRef = useRef<Map<string, string>>(new Map());
   const inflightRef = useRef<Map<string, Promise<string>>>(new Map());
+  const unmountedRef = useRef(false);
   const seqRef = useRef(0);
   const preloadGenRef = useRef(0);
   const holdDelayRef = useRef<number | null>(null);
@@ -120,8 +122,11 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
   useEffect(() => { panRef.current = pan; }, [pan]);
 
   useEffect(() => {
+    unmountedRef.current = false;
     const cache = blobCacheRef.current;
     return () => {
+      unmountedRef.current = true;
+      preloadGenRef.current++;
       cache.forEach(u => URL.revokeObjectURL(u));
       cache.clear();
     };
@@ -175,6 +180,10 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
     const pending = inflightRef.current.get(key);
     if (pending) return pending;
     const p = fetchHisPacsImageBlobUrl(nUrl, item.imageUrl, rows).then(url => {
+      if (unmountedRef.current) {
+        URL.revokeObjectURL(url);
+        return '';
+      }
       blobCacheRef.current.set(key, url);
       return url;
     });
