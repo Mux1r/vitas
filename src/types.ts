@@ -110,7 +110,7 @@ export interface Patient {
   briefing?: string;          // 交班報告原文 (markdown)
   briefingUpdatedAt?: string; // 交班最後更新時間 (ISO)
   briefingDataHash?: string;  // 上次產生交班時的臨床資料指紋（無變動可跳過重跑 GMR）
-  hisSyncedAt?: string;       // 院內資料最後同步時間 (ISO)
+  hisSyncedAt?: string;       // 從院內系統抓到資料的時間 (ISO)；勾待辦等修改不會動到它
   // ponytail: 單場刀。一人多場/多天要排的話再改成 operations[]
   opDate?: string;       // YYYY-MM-DD
   opProcedure?: string;  // 術式

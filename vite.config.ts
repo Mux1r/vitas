@@ -2,8 +2,18 @@ import { readFileSync } from 'fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// 每次 build 都不同，讓「開啟即更新」（src/**/appUpdate.ts）能偵測到新部署
+const buildId = new Date().toISOString();
+const versionFile = (): Plugin => ({
+  name: 'version-file',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ buildId }) });
+  },
+});
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
@@ -12,6 +22,7 @@ export default defineConfig(({mode}) => {
     plugins: [
       react(),
       tailwindcss(),
+      versionFile(),
       VitePWA({
         registerType: 'autoUpdate',
         // manifest 有兩份（原始／醫療姬），放在 public/ 由 index.html 依圖示風格選用
@@ -28,6 +39,7 @@ export default defineConfig(({mode}) => {
       }),
     ],
     define: {
+      __BUILD_ID__: JSON.stringify(buildId),
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
       // 版本號只在 package.json 維護一份：大改動升 x、功能升 y、修正升 z
       __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')).version),

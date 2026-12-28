@@ -32,7 +32,7 @@ import SettingsCommon from './components/SettingsCommon';
 import ControlTile from './components/ControlTile';
 import Feedback from './components/Feedback';
 import HomeIconGuide from './components/HomeIconGuide';
-import InstallPrompt, { InstallGuideModal, isAppStandalone } from './components/InstallPrompt';
+import InstallPrompt, { InstallBeforeLogin, InstallGuideModal, InstallIconPicker, isAppStandalone } from './components/InstallPrompt';
 import Tour, { type TourStep } from './components/Tour';
 import ChangelogModal from './components/ChangelogModal';
 import { installedPlatform, type IconStyle } from './homeIcon';
@@ -41,7 +41,9 @@ import {
   HisInpatient,
   clearHisPin,
   isHisPinKept,
+  HisPinError,
   loadHisConfig,
+  loadPatientSyncMeta,
   needsHisPin,
   skipHisPin,
   verifyHisPin,
@@ -67,6 +69,7 @@ import ImportModal from './components/ImportModal';
 import UnlockScreen, { GoogleButton, PinForm } from './components/UnlockScreen';
 import ImportToast from './components/ImportToast';
 import { DetailBaseline, DetailTarget, baselineOf, mergeDetail, runQueue } from './detailSync';
+import { clearJob, loadJob, markDone, outlast, runExclusive, saveJob } from './importJob';
 import TodaySchedule from './components/TodaySchedule';
 import { db, auth, loginWithGoogle, logout } from './lib/firebase';
 import {
@@ -83,7 +86,7 @@ import {
   writeBatch
 } from 'firebase/firestore';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { differenceInCalendarDays, format } from 'date-fns';
+import { differenceInCalendarDays, format, isSameDay } from 'date-fns';
 import { wardOf } from './wards';
 
 // 排序用的臨床優先序（與 STATUS_TONE 的顯示順序無關）
@@ -122,8 +125,24 @@ const FirstLine = ({ patient }: { patient: Patient }) => patient.secondLine ? (
   </span>
 ) : null;
 
+/** 院內資料是什麼時候抓的。不是今天的用醒目色，提醒資料可能舊了 */
+const SyncedAt = ({ patient }: { patient: Patient }) => {
+  if (!patient.chartNumber) return null;
+  // 雲端的各裝置一致；本機的補上雲端還沒存進去的情況。ISO 字串可直接比大小
+  const at = [patient.hisSyncedAt ?? '', loadPatientSyncMeta(patient.id).hisSyncedAt ?? ''].sort()[1];
+  const d = new Date(at);
+  if (isNaN(d.getTime())) return <span className="text-[11px] font-bold whitespace-nowrap">未同步</span>;
+  const today = isSameDay(d, new Date());
+  return (
+    <time dateTime={at} aria-label={`院內資料更新於 ${format(d, 'M月d日 HH:mm')}`} className={`text-[11px] font-bold tabular-nums whitespace-nowrap ${today ? '' : 'text-alert-600'}`}>
+      {today ? format(d, 'HH:mm') : <>{format(d, 'MM/dd')}<span className="max-[400px]:hidden"> {format(d, 'HH:mm')}</span></>}
+    </time>
+  );
+};
+
 export default function App() {
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [patientsReady, setPatientsReady] = useState(false); // 伺服器上的名單到了沒；本機空快取不算
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');   // ponytail: 搜尋 UI 先收起來，過濾邏輯留著，要用時把 topbar 那段貼回來就好
   const [showImportModal, setShowImportModal] = useState(false);
@@ -160,6 +179,7 @@ export default function App() {
   const [isStandalone] = useState(isAppStandalone);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(() => (window as any).__installPrompt ?? null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [showInstallPicker, setShowInstallPicker] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -270,12 +290,13 @@ export default function App() {
       if (e.key !== 'Escape') return;
       if (showIconGuide) setShowIconGuide(false);
       else if (showInstallGuide) setShowInstallGuide(false);
+      else if (showInstallPicker) setShowInstallPicker(false);
       else if (showChangelog) setShowChangelog(false);
       else setShowSidebar(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showIconGuide, showInstallGuide, showChangelog]);
+  }, [showIconGuide, showInstallGuide, showInstallPicker, showChangelog]);
 
   const handleDevReset = () => {
     if (!isDevUser || !devMockRef.current) return;
@@ -286,6 +307,7 @@ export default function App() {
 
   const handleLogout = () => {
     clearHisPin();
+    clearJob();
     setPinOpen(true);
     if (isDevUser) {
       setUser(null);
@@ -337,11 +359,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setPatientsReady(false);
     if (!user) {
       setPatients([]);
       return;
     }
     if (import.meta.env.DEV && user.uid === DEV_TEST_UID) {
+      setPatientsReady(true);
       return;
     }
 
@@ -376,6 +400,7 @@ export default function App() {
         } as Patient);
       });
       setPatients(patientData);
+      if (!snapshot.metadata.fromCache) setPatientsReady(true);
     }, (error) => {
       console.error("Firestore Error:", error);
     });
@@ -591,13 +616,15 @@ export default function App() {
     const detail = await fetchHisPatientDetail(loadHisConfig().baseUrl, chartNumber, opts);
     const latest = patientsRef.current.find(p => p.id === patientId);
     if (isCancelled() || !latest) return detail;   // 已撤銷或病患已刪除，不寫回
+    const now = new Date().toISOString();
     const merged = mergeDetail(latest, detail, baseline);
     if (isDevUser) {
-      updateDevPatients(prev => prev.map(p => (p.id === patientId ? mergeDetail(p, detail, baseline) : p)));
+      updateDevPatients(prev => prev.map(p => (p.id === patientId ? { ...mergeDetail(p, detail, baseline), hisSyncedAt: now } : p)));
     } else {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const clean = (v: any) => JSON.parse(JSON.stringify(v));
-      await updateDoc(doc(db, 'patients', patientId), {
+      const ref = doc(db, 'patients', patientId);
+      const fields = {
         diagnosis: merged.diagnosis,
         opDate: merged.opDate ?? '',
         opProcedure: merged.opProcedure ?? '',
@@ -605,9 +632,14 @@ export default function App() {
         labTests: clean(merged.labTests || []),
         examinations: clean(merged.examinations || []),
         updatedAt: serverTimestamp(),
+      };
+      // firestore.rules 還沒部署 hisSyncedAt 時整筆會被拒絕：改成不帶時間再存，臨床資料不能因此存不進去
+      await updateDoc(ref, { ...fields, hisSyncedAt: now }).catch(err => {
+        if (err?.code !== 'permission-denied') throw err;
+        console.warn('更新時間未存到雲端，請確認 Firestore 規則已部署');
+        return updateDoc(ref, fields);
       });
     }
-    const now = new Date().toISOString();
     const nursing = detail.nursing ? { nursing: { ...detail.nursing, fetchedAt: now } } : {};
     savePatientSyncMeta(patientId, { hisSyncedAt: now, ...nursing });
     if (detail.nursing) savePatientSyncMeta(`chart:${chartNumber}`, nursing);
@@ -639,32 +671,36 @@ export default function App() {
   };
 
   // 匯入後背景抓詳情。上一輪還沒抓完就再匯入時，未完成的接在新一輪後面，不會漏掉。
-  const startDetailSync = (targets: DetailTarget[]) => {
+  const startDetailSync = (targets: DetailTarget[], result: ImportResult, resuming = false) => {
+    const uid = user?.uid;
+    if (!uid) return;
     const leftover = [...(syncJob.current?.pending ?? [])]
       .filter(old => !targets.some(t => t.patientId === old.patientId));
     cancelDetailSync();
     const all = [...targets, ...leftover];
     if (all.length === 0) return;
+    if (!resuming) saveJob(uid, { ...result, sync: undefined }, all);
     const job = { cancelled: false, pending: new Set(all) };
     syncJob.current = job;
     const startedAt = Date.now();
     const isCancelled = () => job.cancelled;
     const patch = (fn: (s: NonNullable<ImportResult['sync']>) => ImportResult['sync']) =>
       setImportResult(cur => (cur?.sync && !job.cancelled ? { ...cur, sync: fn(cur.sync) } : cur));
-    setImportResult(cur => cur && { ...cur, sync: { total: all.length, done: 0, running: true, failed: [] } });
-    runQueue(all, async ({ patientId, hp, baseline }) => {
+    setImportResult({ ...result, sync: { total: all.length, done: 0, running: true, failed: [] } });
+    return runQueue(all, async ({ patientId, hp, baseline }) => {
       // 排隊期間點進該病患頁已自動同步過，不必再抓
       if ((lastPatientSyncAt.current.get(patientId) ?? 0) > startedAt) return;
-      await syncPatientDetail(
+      await outlast(() => syncPatientDetail(
         patientId,
         { chartNumber: hp.chartNumber, vsn: hp.vsn, idNo: hp.idNo, division: hp.division },
         baseline,
         isCancelled,
-      );
+      ), { isCancelled, giveUp: err => err instanceof HisPinError });
     }, {
       isCancelled,
       onSettled: (t, ok) => {
         job.pending.delete(t);
+        if (ok) markDone(t.patientId);
         patch(s => ({ ...s, done: s.done + 1, failed: ok ? s.failed : [...s.failed, t] }));
       },
     }).then(() => {
@@ -895,7 +931,7 @@ export default function App() {
         toMove.length > 0 && `換床\u00a0${toMove.length}`,
         toDischarge.length > 0 && `出院\u00a0${toDischarge.length}`,
       ].filter(Boolean).join('・') || `名單無變動（${skipped} 位已在院）`;
-      setImportResult({
+      const result: ImportResult = {
         summary,
         note,
         undo: {
@@ -903,19 +939,20 @@ export default function App() {
           discharged: toDischarge.map(p => ({ id: p.id, status: p.status, dischargeDate: p.dischargeDate ?? '' })),
           moved: toMove.map(m => ({ id: m.patient.id, bedNumber: m.patient.bedNumber })),
         },
-      });
+      };
+      setImportResult(result);
       setShowImportModal(false);
       setAutoLoadImport(false);
 
       // 新病患優先，已在院的排後面
       const rowOf = new Map(detailRows.filter(r => r.chartNumber).map(r => [r.chartNumber, r]));
-      startDetailSync([
+      queueDetailSync([
         ...toImport.map((p, i) => ({ ...p, id: importedIds[i] })),
         ...activePatients,
       ].flatMap(p => {
         const hp = p.chartNumber ? rowOf.get(p.chartNumber) : undefined;
         return hp ? [{ patientId: p.id, hp, baseline: baselineOf(p) }] : [];
-      }));
+      }), result);
     } catch (error) {
       console.error("Error batch importing:", error);
       alert(`匯入失敗：${error instanceof Error ? error.message : String(error)}`);
@@ -925,6 +962,7 @@ export default function App() {
   const handleUndoImport = async () => {
     if (!importResult) return;
     cancelDetailSync();
+    clearJob();
     // 匯入後已被刪掉的不處理，否則整批會失敗
     const exists = new Set(patientsRef.current.map(p => p.id));
     const added = importResult.undo.addedIds.filter(id => exists.has(id));
@@ -951,6 +989,28 @@ export default function App() {
       alert('撤銷失敗，請稍後再試。');
     }
   };
+
+  const queueDetailSync = (targets: DetailTarget[], result: ImportResult) => {
+    runExclusive(async () => { await startDetailSync(targets, result); }, false);
+  };
+
+  // 上次沒抓完就被關掉或重新載入：名單到齊後接著抓
+  const resumedFor = useRef('');
+  useEffect(() => {
+    if (!user || !patientsReady || pinOpen || resumedFor.current === user.uid) return;
+    resumedFor.current = user.uid;
+    const saved = loadJob<ImportResult>(user.uid);
+    if (!saved || syncJob.current) return;
+    const byId = new Map<string, Patient>(patientsRef.current.map(p => [p.id, p] as const));
+    const targets = saved.targets.flatMap(({ patientId, vsn, division, baseline }) => {
+      const p = byId.get(patientId);
+      return p?.chartNumber
+        ? [{ patientId, baseline, hp: { chartNumber: p.chartNumber, name: p.name, bedNumber: p.bedNumber, vsn, division, idNo: '' } }]
+        : [];
+    });
+    if (targets.length === 0) return clearJob();
+    runExclusive(async () => { await startDetailSync(targets, saved.result, true); }, true);
+  }, [user, patientsReady, pinOpen]);
 
   if (authLoading) {
     return (
@@ -979,7 +1039,16 @@ export default function App() {
       )}
     </AnimatePresence>
   );
-  if (!user) return <>{gate}</>;
+  if (!user) return (
+    <>
+      {gate}
+      <InstallBeforeLogin
+        appName="Vitas"
+        iconStyle={iconStyle}
+        icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+      />
+    </>
+  );
 
   return (
     <>
@@ -1075,9 +1144,10 @@ export default function App() {
                     onClick={() => handleSyncPatientFromHis(selectedPatient, false)}
                     disabled={syncingPatientId === selectedPatient.id}
                     title="從醫院系統同步診斷、手術、用藥、檢驗與檢查"
-                    className={`${editHeader ? 'max-[350px]:hidden ' : ''}p-2 rounded-full text-natural-500 hover:text-natural-800 hover:bg-natural-100 disabled:opacity-50`}
+                    className={`${editHeader ? 'max-[350px]:hidden ' : ''}flex items-center gap-1.5 p-2 rounded-full text-natural-500 hover:text-natural-800 hover:bg-natural-100 disabled:opacity-50`}
                   >
-                    <RefreshCw className={`w-4 h-4 ${syncingPatientId === selectedPatient.id ? 'animate-spin text-main-600' : ''}`} />
+                    {!editHeader && <SyncedAt patient={selectedPatient} />}
+                    <RefreshCw className={`w-4 h-4 shrink-0 ${syncingPatientId === selectedPatient.id ? 'animate-spin text-main-600' : ''}`} />
                   </button>
                 )}
                 <button
@@ -1232,8 +1302,11 @@ export default function App() {
                 failedNames: importResult.sync.failed.map(t => t.hp.name),
               }}
               onUndo={(importResult.undo.addedIds.length + importResult.undo.discharged.length + importResult.undo.moved.length) > 0 ? handleUndoImport : undefined}
-              onRetry={() => startDetailSync(importResult.sync?.failed ?? [])}
-              onClose={() => setImportResult(null)}
+              onRetry={() => queueDetailSync(importResult.sync?.failed ?? [], importResult)}
+              onClose={() => {
+                if (!importResult.sync?.running) clearJob(); // 還在抓時只是收起卡片
+                setImportResult(null);
+              }}
             />
           )}
 
@@ -1713,7 +1786,7 @@ export default function App() {
                     copied={copiedLink}
                     onShare={shareApp}
                     installed={!!iconGuidePlatform}
-                    onInstall={() => (iconGuidePlatform ? setShowIconGuide(true) : handleInstallApp())}
+                    onInstall={() => (iconGuidePlatform ? setShowIconGuide(true) : setShowInstallPicker(true))}
                     onTour={startTour}
                     onChangelog={() => setShowChangelog(true)}
                     onFeedback={() => setShowFeedback(true)}
@@ -1764,9 +1837,22 @@ export default function App() {
           appName="Vitas"
           isStandalone={isStandalone}
           hasDeferredPrompt={!!deferredPrompt}
-          onInstall={handleInstallApp}
+          onInstall={() => setShowInstallPicker(true)}
+          onPickIcon={() => setShowInstallPicker(true)}
         />
 
+        <AnimatePresence>
+          {showInstallPicker && (
+            <InstallIconPicker
+              appName="Vitas"
+              iconStyle={iconStyle}
+              icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+              hasDeferredPrompt={!!deferredPrompt}
+              onInstall={handleInstallApp}
+              onClose={() => setShowInstallPicker(false)}
+            />
+          )}
+        </AnimatePresence>
         <AnimatePresence>
           {showInstallGuide && (
             <InstallGuideModal

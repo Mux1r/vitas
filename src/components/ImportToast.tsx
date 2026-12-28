@@ -30,7 +30,7 @@ export default function ImportToast({ summary, note, sync, onUndo, onRetry, onCl
           <p className="text-sm font-bold text-natural-900 leading-snug break-keep">{summary}</p>
           {sync && (
             <p className="text-xs text-natural-500 leading-snug mt-0.5 tabular-nums">
-              {running ? `詳情同步中 ${sync.done}/${sync.total}，可繼續操作`
+              {running ? `詳情同步中 ${sync.done}/${sync.total}，中斷會自動接續`
                 : failed.length > 0 ? `${failed.length} 位詳情未取得：${failed.join('、')}`
                 : `已同步 ${sync.total} 位詳情`}
             </p>

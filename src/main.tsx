@@ -3,6 +3,10 @@ import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import App from './App.tsx';
 import {pressFeedback} from './motion';
+import {waitForPendingWrites} from 'firebase/firestore';
+import {setupAutoUpdate} from './lib/appUpdate';
+import {db} from './lib/firebase';
+import {importRunning} from './importJob';
 import './index.css';
 
 // ponytail: 白屏 = React 整棵樹被卸載且沒人顯示原因。這裡把錯誤印在畫面上。
@@ -27,6 +31,7 @@ class ErrorBoundary extends Component {
   }
 }
 
+setupAutoUpdate(() => importRunning() ? Promise.reject(new Error('匯入中')) : waitForPendingWrites(db));
 pressFeedback();
 
 createRoot(document.getElementById('root')!).render(

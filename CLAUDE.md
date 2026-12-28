@@ -19,6 +19,7 @@ npx tsx src/wards.check.ts
 npx tsx src/todos.check.ts
 npx tsx src/exams.check.ts
 npx tsx src/detailSync.check.ts
+npx tsx src/importJob.check.ts
 npx tsx src/homeIcon.check.ts
 npx tsx src/components/TodaySchedule.check.tsx
 npx tsx src/components/Markdown.check.tsx
@@ -57,6 +58,8 @@ npx tsx src/components/Markdown.check.tsx
 - [todos.ts](src/todos.ts) — 查房待辦的純邏輯（`allTodos` 不分天累積、`isBlankCheck`、`ASSESS_KEYS`）。獨立成一支是因為 `PatientDetails.tsx` import 了 `.md?raw`，check 檔用 tsx 直接跑會炸。
 - [TodaySchedule.tsx](src/components/TodaySchedule.tsx) — 本週手術行事曆 + 跨日累積的未完成 checklist。`weekOps` / `pendingTodos` 是純函式並 export，給 check 檔用。
 - [detailSync.ts](src/detailSync.ts) — 院內系統匯入後的背景抓詳情（佇列、合併時不蓋掉手動修改）。名單先寫入並關窗，詳情由 App 逐位補上；結果、進度、重試與撤銷都在 [ImportToast.tsx](src/components/ImportToast.tsx)。
+- [importJob.ts](src/importJob.ts) — 匯入不中斷：沒抓完的記在 localStorage（不存姓名、病歷號、證號，登出就清），重新打開時接續；切走或斷線造成的失敗回來後重做；抓取期間防熄屏、擋自動更新。手機把網頁暫停時無法真的在背景抓，只能接續。
+- `Patient.hisSyncedAt` — 從院內系統抓到詳情的時間，顯示在病患內頁同步按鈕左邊。不要改用 `updatedAt`（勾待辦也會變）。
 - `Patient.secondLine` — 二線病患的主責醫師名（`''`＝非二線、沒填＝未知）。來源是 his-bridge 的 `isSecondary`，隨每次院內匯入更新。
 - [wards.ts](src/wards.ts) — 床號 → 病房代碼。院內編碼規則（房號 ≥ 50 算 B 區、9 樓分區字母直接寫在床號裡、ICU 是 9I1/9I2）都在註解和 check 檔裡。
 
@@ -82,3 +85,10 @@ Tailwind v4，`@theme` 色票定義在 [index.css](src/index.css)：`natural-*`�
 
 - 刻意的簡化用 `ponytail:` 註解標記，並寫明升級路徑（例：`types.ts` 的單場刀 `opDate` → 之後要多場再改 `operations[]`）。看到這種註解代表是有意識的取捨，不是漏寫。
 - 偏好修 bug 與刪 dead code，不主動加新功能、不改動整體架構。
+
+## 開啟即更新
+
+- [src/lib/appUpdate.ts](src/lib/appUpdate.ts) 由 Rix、Luna、Vitas 共用同一份，改了三邊要一起改；Syn 是 `his-bridge/web/index.html` 裡的對應版本（比對 `/api/page-version`）。
+- 打開、切回來、或閒置時比對 `version.json`，有新版就重新載入；離開滿 30 分鐘回來一律重新載入。有打到一半的內容、處理中、雲端還沒存完，或讀不到版本時不重新載入。
+- **新增會自動儲存的輸入欄要標 `data-autosave`**：邊打邊存或搜尋框用 `"live"`，離開欄位才存用 `"blur"`。沒標的會被當成草稿，打過字後就不會自動更新。
+- 轉圈圖示用 `animate-spin` 或 `aria-busy="true"`，更新程式靠它判斷是否處理中。

@@ -155,6 +155,7 @@ function LiveInput({ value, onChange, onEnter, autoFocus, className, placeholder
   return (
     <textarea
       rows={1}
+      data-autosave="live"
       value={text}
       placeholder={placeholder}
       className={`[field-sizing:content] resize-none overflow-hidden block ${className ||''}`}
@@ -945,6 +946,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               <input
                 value={localFields.bedNumber}
                 onChange={(e) => handleLocalChange('bedNumber', e.target.value)}
+                data-autosave="blur"
                 onBlur={() => syncField('bedNumber', localFields.bedNumber.trim() || patient.bedNumber)}
                 placeholder="床號"
                 className={`w-[72px] h-[28px] px-1.5 rounded-md border text-xs font-mono font-bold uppercase tracking-wider text-center outline-hidden focus:ring-2 focus:ring-main-500/25 text-natural-700`}
@@ -965,6 +967,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             readOnly={!editHeader}
             tabIndex={editHeader ? 0 : -1}
             onChange={(e) => handleLocalChange('name', e.target.value)}
+            data-autosave="blur"
             onBlur={() => syncField('name', localFields.name.trim() || patient.name)}
             placeholder="姓名"
             className={`min-w-0 font-extrabold tracking-tight outline-hidden ${GENDER_TEXT[patient.gender] ?? GENDER_TEXT.Other} ${
@@ -981,6 +984,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
             readOnly={!editHeader}
             tabIndex={editHeader ? 0 : -1}
             onChange={(e) => handleLocalChange('age', e.target.value)}
+            data-autosave="blur"
             onBlur={() => syncField('age', parseInt(localFields.age) || 0)}
             placeholder="歲"
             className={`shrink-0 text-xs font-medium tabular-nums outline-hidden appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
@@ -1138,6 +1142,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
           readOnly={!editHeader}
           tabIndex={editHeader ? 0 : -1}
           onChange={(e) => handleLocalChange('diagnosis', e.target.value)}
+          data-autosave="blur"
           onBlur={() => syncField('diagnosis', localFields.diagnosis)}
           rows={1}
           placeholder={editHeader ? '診斷' : '未填診斷'}
@@ -1195,6 +1200,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                   inputMode="numeric"
                   tabIndex={editHeader ? 0 : -1}
                   onChange={(e) => handleLocalChange('chartNumber', e.target.value)}
+                  data-autosave="blur"
                   onBlur={() => syncField('chartNumber', localFields.chartNumber)}
                   className="w-full px-2.5 py-1.5 rounded-lg border font-mono text-xs font-bold text-natural-700 outline-hidden focus:border-main-500"
                 />
@@ -1245,6 +1251,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                   tabIndex={editHeader ? 0 : -1}
                   value={localFields.opProcedure}
                   onChange={(e) => handleLocalChange('opProcedure', e.target.value)}
+                  data-autosave="blur"
                   onBlur={() => syncField('opProcedure', localFields.opProcedure)}
                   className="w-full px-2.5 py-1.5 rounded-lg border text-xs font-medium text-natural-800 leading-relaxed resize-none outline-hidden focus:border-main-500"
                 />
@@ -1540,6 +1547,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               {editData ? (
                 <textarea
                   key={patient.id}
+                  data-autosave="blur"
                   defaultValue={patient.briefing || ''}
                   onBlur={e => {
                     if (e.target.value !== (patient.briefing || '')) {

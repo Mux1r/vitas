@@ -6,6 +6,7 @@ import { Patient, Gender } from '../types';
 import { X, Clipboard, ImageIcon, Loader2, Check, Plus, RefreshCw, Settings2, Building2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import * as anim from '../motion';
+import { outlast } from '../importJob';
 import { analyzePatientListImage, ExtractedPatientRow } from '../services/geminiService';
 import {
   HisDivision,
@@ -36,6 +37,11 @@ type ImportMode = 'his' | 'screenshot' | 'manual';
 
 export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pinVersion, autoLoadHis = false, existingChartNumbers }: ImportModalProps) {
   const [importMode, setImportMode] = useState<ImportMode>('his');
+  const closed = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  // 等待時切到別的 app 而斷線，回來自動重試
+  const keepTrying = <T,>(run: () => Promise<T>) =>
+    outlast(run, { isCancelled: () => closed.current, giveUp: err => err instanceof HisPinError });
 
   // HIS tab state
   const [hisCfg, setHisCfg] = useState(() => loadHisConfig());
@@ -104,7 +110,7 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
     setHisError('');
     saveHisConfig(cfg);
     try {
-      const list = await fetchHisPatients(cfg.baseUrl, cfg.division, cfg.doctorCode);
+      const list = await keepTrying(() => fetchHisPatients(cfg.baseUrl, cfg.division, cfg.doctorCode));
       setHisPatients(list);
       setHisSelectedCharts(new Set(list.map(p => p.chartNumber)));
       setHisFullList(!cfg.doctorCode);
@@ -187,7 +193,7 @@ export default function ImportModal({ onImport, onCancel, onManualAdd, onPin, pi
     reader.onload = async (e) => {
       try {
         const base64 = (e.target?.result as string).split(',')[1];
-        const rows = await analyzePatientListImage(base64, imageFile.type);
+        const rows = await keepTrying(() => analyzePatientListImage(base64, imageFile.type));
         if (rows.length === 0) {
           setAnalyzeError('截圖解析結果為空，建議：① 確認截圖夠清晰 ② 截取僅包含病患清單的區域（去除多餘邊框）再重試。');
         } else {

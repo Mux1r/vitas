@@ -66,12 +66,14 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && incoming().get('hisSyncedAt', '') is string
+        && incoming().get('hisSyncedAt', '').size() <= 30
         // Action: Field Update
         && (incoming().diff(existing()).affectedKeys().hasOnly([
              'name', 'bedNumber', 'age', 'gender', 'chartNumber',
              'admissionDate', 'diagnosis', 'status', 'updatedAt',
              'dailyChecks', 'clinicalPearls', 'briefing',
-             'opDate', 'opProcedure', 'dischargeDate', 'secondLine',
+             'opDate', 'opProcedure', 'dischargeDate', 'secondLine', 'hisSyncedAt',
              'medications', 'labTests', 'examinations',
              // legacy fields kept for backward compat
              'admissionDiagnosis', 'preliminaryDiagnosis', 'treatmentPlan'
