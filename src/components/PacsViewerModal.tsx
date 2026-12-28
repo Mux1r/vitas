@@ -52,7 +52,45 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
   const [invert, setInvert] = useState(false);
 
   const blobCacheRef = useRef<Map<string, string>>(new Map());
+  const inflightRef = useRef<Map<string, Promise<string>>>(new Map());
   const seqRef = useRef(0);
+  const preloadGenRef = useRef(0);
+  const holdDelayRef = useRef<number | null>(null);
+  const holdTickRef = useRef<number | null>(null);
+
+  const stopHold = () => {
+    if (holdDelayRef.current !== null) { window.clearTimeout(holdDelayRef.current); holdDelayRef.current = null; }
+    if (holdTickRef.current !== null) { window.clearInterval(holdTickRef.current); holdTickRef.current = null; }
+  };
+
+  const startHold = (delta: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    stopHold();
+    setIdx(cur => clamp(cur + delta, 0, Math.max(0, images.length - 1)));
+    holdDelayRef.current = window.setTimeout(() => {
+      holdTickRef.current = window.setInterval(() => {
+        setIdx(cur => {
+          const next = cur + delta;
+          if (next < 0 || next >= images.length) { stopHold(); return cur; }
+          return next;
+        });
+      }, 75);
+    }, 260);
+  };
+
+  useEffect(() => {
+    const up = () => stopHold();
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('blur', up);
+    return () => {
+      stopHold();
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('blur', up);
+    };
+  }, []);
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
   const lastTapRef = useRef(0);
@@ -134,28 +172,50 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
     const key = `${item.imageUrl}|${rows}`;
     const hit = blobCacheRef.current.get(key);
     if (hit) return hit;
-    const url = await fetchHisPacsImageBlobUrl(nUrl, item.imageUrl, rows);
-    blobCacheRef.current.set(key, url);
-    return url;
+    const pending = inflightRef.current.get(key);
+    if (pending) return pending;
+    const p = fetchHisPacsImageBlobUrl(nUrl, item.imageUrl, rows).then(url => {
+      blobCacheRef.current.set(key, url);
+      return url;
+    });
+    inflightRef.current.set(key, p);
+    try { return await p; }
+    finally { inflightRef.current.delete(key); }
   };
+
+  // 進入某個 Series 時，背景自動預載整個 Series（3 條並行）
+  useEffect(() => {
+    if (!nodeUrl || images.length <= 1) return;
+    const gen = ++preloadGenRef.current;
+    let cursor = 1;
+    const workers = Math.min(3, images.length - 1);
+    for (let w = 0; w < workers; w++) {
+      (async () => {
+        while (cursor < images.length) {
+          if (gen !== preloadGenRef.current) return;
+          const target = images[cursor++];
+          if (!target) continue;
+          if (blobCacheRef.current.has(`${target.imageUrl}|1024`)) continue;
+          try { await loadSliceBlob(nodeUrl, target, 1024); } catch {}
+        }
+      })();
+    }
+    return () => { preloadGenRef.current++; };
+  }, [nodeUrl, activeSeriesId, images]);
 
   useEffect(() => {
     if (!nodeUrl || images.length === 0) return;
     const item = images[idx];
     if (!item) return;
     const seq = ++seqRef.current;
-    setImgLoading(true);
+    const cached = blobCacheRef.current.has(`${item.imageUrl}|1024`);
+    if (!cached) setImgLoading(true);
 
     loadSliceBlob(nodeUrl, item, 1024)
       .then(url => {
         if (seq !== seqRef.current) return;
         setImgSrc(url);
         setError(null);
-        [idx + 1, idx - 1].forEach(n => {
-          if (n >= 0 && n < images.length) {
-            loadSliceBlob(nodeUrl, images[n], 1024).catch(() => {});
-          }
-        });
       })
       .catch(err => {
         if (seq !== seqRef.current) return;
@@ -353,7 +413,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
             <button
               key={s.id}
               type="button"
-              onClick={() => { setActiveSeriesId(s.id); setIdx(0); }}
+              onClick={() => { setImgSrc(null); setImgLoading(true); setActiveSeriesId(s.id); setIdx(0); }}
               className={`h-7 px-2.5 rounded-full text-xs font-semibold shrink-0 border inline-flex items-center gap-1.5 cursor-pointer ${
                 activeSeriesId === s.id
                   ? 'border-teal-400 bg-teal-500/25 text-white'
@@ -406,10 +466,10 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
           setIdx(cur => clamp(cur + (e.deltaY > 0 ? 1 : -1), 0, images.length - 1));
         }}
       >
-        {(loading || (imgLoading && !imgSrc)) && (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
+        {(loading || imgLoading) && (
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#101722]/90 border border-white/15 text-xs font-bold text-slate-200 backdrop-blur-md pointer-events-none">
             <Loader2 className="w-4 h-4 animate-spin text-teal-400" />
-            載入 PACS 影像中…
+            {loading ? '查詢 PACS 影像中…' : '影像載入中…'}
           </div>
         )}
         {!loading && error && (
@@ -431,18 +491,20 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
         <button
           type="button"
           disabled={images.length <= 1 || idx <= 0}
-          onClick={() => setIdx(cur => Math.max(0, cur - 1))}
+          onPointerDown={startHold(-1)}
+          onContextMenu={(e) => e.preventDefault()}
           className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-10 h-14 rounded-xl border border-white/15 bg-[#101722]/75 hover:bg-teal-600/80 disabled:opacity-20 disabled:pointer-events-none items-center justify-center cursor-pointer"
-          aria-label="上一張"
+          aria-label="上一張（長按快轉）"
         >
           <ChevronLeft className="w-6 h-6" />
         </button>
         <button
           type="button"
           disabled={images.length <= 1 || idx >= images.length - 1}
-          onClick={() => setIdx(cur => Math.min(images.length - 1, cur + 1))}
+          onPointerDown={startHold(1)}
+          onContextMenu={(e) => e.preventDefault()}
           className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-10 h-14 rounded-xl border border-white/15 bg-[#101722]/75 hover:bg-teal-600/80 disabled:opacity-20 disabled:pointer-events-none items-center justify-center cursor-pointer"
-          aria-label="下一張"
+          aria-label="下一張（長按快轉）"
         >
           <ChevronRight className="w-6 h-6" />
         </button>
@@ -616,9 +678,10 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
           <button
             type="button"
             disabled={images.length <= 1 || idx <= 0}
-            onClick={() => setIdx(cur => Math.max(0, cur - 1))}
+            onPointerDown={startHold(-1)}
+            onContextMenu={(e) => e.preventDefault()}
             className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 disabled:opacity-25 flex items-center justify-center shrink-0 cursor-pointer"
-            title="上一張"
+            title="上一張（長按快轉）"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -635,9 +698,10 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
           <button
             type="button"
             disabled={images.length <= 1 || idx >= images.length - 1}
-            onClick={() => setIdx(cur => Math.min(images.length - 1, cur + 1))}
+            onPointerDown={startHold(1)}
+            onContextMenu={(e) => e.preventDefault()}
             className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 disabled:opacity-25 flex items-center justify-center shrink-0 cursor-pointer"
-            title="下一張"
+            title="下一張（長按快轉）"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

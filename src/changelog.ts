@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.14.1',
+    date: '2026-12-28',
+    items: ['PACS 閱片器切換 Series 或切片時顯示「影像載入中」提示，並於背景自動預載整個 Series 切片讓拉動更順暢。'],
+  },
+  {
     version: '1.14.0',
     date: '2026-12-28',
     items: ['檢查清單新增「影像」按鈕，可透過 HIS Bridge 直接在內嵌閱片器捲動瀏覽 PACS 影像（支援滾輪切切片、縮放與亮度／對比調整）。'],
