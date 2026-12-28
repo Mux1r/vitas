@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.16.1',
+    date: '2026-12-28',
+    items: ['登入前的選圖示和安裝步驟視窗可以按 Esc 關閉。'],
+  },
+  {
     version: '1.16.0',
     date: '2026-12-28',
     items: ['切換圖示時會先問要不要也換手機主畫面的圖示，可以選不再提醒。', '安裝選圖示時只顯示圖示，不再顯示名稱。'],
