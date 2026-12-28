@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.14.0',
+    date: '2026-12-28',
+    items: ['檢查清單新增「影像」按鈕，可透過 HIS Bridge 直接在內嵌閱片器捲動瀏覽 PACS 影像（支援滾輪切切片、縮放與亮度／對比調整）。'],
+  },
+  {
     version: '1.13.2',
     date: '2026-12-28',
     items: ['匯入的科別和主治醫師選單，打開才顯示代碼，收起時名稱不再被截斷。'],

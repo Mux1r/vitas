@@ -360,6 +360,98 @@ export async function fetchHisNursingVitals(
   return data.nursing || {};
 }
 
+export interface HisPatientLookupResult {
+  ok: boolean;
+  found: boolean;
+  patient: {
+    chartNumber: string;
+    name: string;
+    idNo?: string;
+    gender?: string;
+    age?: number;
+  } | null;
+}
+
+export async function lookupHisPatientByIdNo(
+  baseUrl: string,
+  idNo: string
+): Promise<HisPatientLookupResult> {
+  const qs = new URLSearchParams({ id_no: idNo.trim().toUpperCase() });
+  return hisFetch<HisPatientLookupResult>(baseUrl, `/api/patient/lookup?${qs.toString()}`, 10000);
+}
+
+export interface PacsImageItem {
+  index: number;
+  sopInstanceUid: string;
+  imageUrl: string;
+}
+
+export interface PacsSeries {
+  id: string;
+  label: string;
+  count: number;
+  images: PacsImageItem[];
+}
+
+export interface PacsListResponse {
+  ok: boolean;
+  chart: string;
+  an: string;
+  count: number;
+  series?: PacsSeries[];
+  images: PacsImageItem[];
+  nodeUrl: string;
+}
+
+/**
+ * 查詢指定檢查單號的 PACS 影像清單，並回傳實際命中的節點網址，
+ * 讓後續抓取單張影像時打到同一台已快取 WADO_URL 的節點。
+ */
+export async function fetchHisPacsList(
+  baseUrl: string,
+  chartNumber: string,
+  an: string
+): Promise<PacsListResponse> {
+  const cleanAn = an.trim().replace(/^his-exm-/i, '');
+  const qs = new URLSearchParams({ chart: chartNumber.trim(), an: cleanAn });
+  const path = `/api/pacs/list?${qs.toString()}`;
+  const isCluster = isClusterBaseUrl(baseUrl);
+  let node = isCluster ? await resolveHisClusterNode() : baseUrl.trim().replace(/\/+$/, '');
+  try {
+    const res = await singleHisFetch<Omit<PacsListResponse, 'nodeUrl'>>(node, path, 15000);
+    return { ...res, nodeUrl: node };
+  } catch (err) {
+    if (!isCluster) throw err;
+    cachedActiveNode = null;
+    node = await resolveHisClusterNode(node);
+    const res = await singleHisFetch<Omit<PacsListResponse, 'nodeUrl'>>(node, path, 15000);
+    return { ...res, nodeUrl: node };
+  }
+}
+
+export async function fetchHisPacsImageBlobUrl(
+  nodeUrl: string,
+  imageUrl: string,
+  rows = 1024
+): Promise<string> {
+  const base = nodeUrl.replace(/\/+$/, '');
+  const sep = imageUrl.includes('?') ? '&' : '?';
+  const fullUrl = `${base}${imageUrl}${sep}rows=${rows}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(fullUrl, {
+      signal: controller.signal,
+      headers: pinHeaders(loadHisPin()),
+    });
+    if (!res.ok) throw new Error(`影像載入失敗 (${res.status})`);
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface GmrBriefingResponse {
   output: string;
   elapsedMs: number;

@@ -1,5 +1,6 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import FolderShape from './FolderShape';
+import PacsViewerModal from './PacsViewerModal';
 import {
   ClipboardList,
   DoorOpen,
@@ -27,6 +28,7 @@ import {
   ListChecks,
   RefreshCw,
   MoreHorizontal,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Medication, LabTest, Examination } from '../types';
 import {
@@ -650,6 +652,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   const [examForm, setExamForm] = useState(emptyExamForm);
   // 分類篩選：null = 全部
   const [examCat, setExamCat] = useState<ExamCategory | null>(null);
+  const [pacsTarget, setPacsTarget] = useState<{ an: string; title: string } | null>(null);
 
   const openAddExam = () => { setEditingExamId(null); setExamForm(emptyExamForm); setShowExamModal(true); };
   const openEditExam = (exam: Examination) => {
@@ -1856,6 +1859,24 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                 {exam.isAbnormal && (
                                   <span className="text-[11px] font-bold text-alert-600 shrink-0">異常</span>
                                 )}
+                                {/^his-exm-\d+$/i.test(exam.id) && patient.chartNumber && (
+                                  <button
+                                    type="button"
+                                    title="開啟 PACS 影像閱片器"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setPacsTarget({
+                                        an: exam.id.replace(/^his-exm-/i, ''),
+                                        title: `${exam.orderedDate ? exam.orderedDate + ' ' : ''}${exam.name}`,
+                                      });
+                                    }}
+                                    className="ml-auto shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-main-400/40 bg-main-50 hover:bg-main-100 text-[11px] font-bold text-main-700 cursor-pointer"
+                                  >
+                                    <ImageIcon className="w-3 h-3" />
+                                    影像
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   aria-label="檢查操作選單"
@@ -1865,7 +1886,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                     e.stopPropagation();
                                     openExamMenu(exam, e.currentTarget);
                                   }}
-                                  className={`ml-auto shrink-0 w-7 h-7 flex items-center justify-center rounded-lg ${
+                                  className={`${/^his-exm-\d+$/i.test(exam.id) && patient.chartNumber ? '' : 'ml-auto '}shrink-0 w-7 h-7 flex items-center justify-center rounded-lg ${
                                     isSelected
                                       ? 'bg-main-100 text-main-700'
                                       : 'text-natural-300 hover:text-main-600 hover:bg-main-50'
@@ -1873,9 +1894,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                 >
                                   <MoreHorizontal className="w-4 h-4" />
                                 </button>
-                                {exam.finding && (
-                                  <ChevronDown className="w-3.5 h-3.5 text-natural-300 shrink-0" />
-                                )}
+                                <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${exam.finding ? 'text-natural-300' : 'opacity-0 pointer-events-none'}`} />
                               </summary>
                               {exam.finding && (
                                 <p
@@ -2494,6 +2513,23 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               </div>
   
               <div className="flex flex-wrap gap-1.5">
+                {/^his-exm-\d+$/i.test(activeExamMenu.exam.id) && patient.chartNumber && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ex = activeExamMenu.exam;
+                      setActiveExamMenu(null);
+                      setPacsTarget({
+                        an: ex.id.replace(/^his-exm-/i, ''),
+                        title: `${ex.orderedDate ? ex.orderedDate + ' ' : ''}${ex.name}`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-main-50 hover:bg-main-100 text-[11px] font-bold text-main-700 cursor-pointer"
+                  >
+                    <ImageIcon className="w-3 h-3" />
+                    看影像
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2548,6 +2584,16 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
           </div>
         )}
       </AnimatePresence>
+
+      {/* ── PACS 影像閱片器 ── */}
+      {pacsTarget && patient.chartNumber && (
+        <PacsViewerModal
+          chartNumber={patient.chartNumber}
+          an={pacsTarget.an}
+          title={pacsTarget.title}
+          onClose={() => setPacsTarget(null)}
+        />
+      )}
 
       {/* ── 操作提示 Toast ── */}
       <AnimatePresence>
