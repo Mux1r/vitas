@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.15.2',
+    date: '2026-12-28',
+    items: ['精簡 PACS 閱片器提示文案。'],
+  },
+  {
     version: '1.15.1',
     date: '2026-12-28',
     items: ['修正 PACS 閱片器關閉時背景預載影像的記憶體釋放與穩定性。'],

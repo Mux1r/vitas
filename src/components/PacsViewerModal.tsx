@@ -159,7 +159,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
           setActiveSeriesId('ALL');
         }
         if (imgs.length === 0) {
-          setError('此筆檢查無 PACS 影像（可能尚未上傳或屬純文字／非影像類檢查）');
+          setError('無 PACS 影像');
         }
       })
       .catch(err => {
@@ -478,7 +478,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
         {(loading || imgLoading) && (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#101722]/90 border border-white/15 text-xs font-bold text-slate-200 backdrop-blur-md pointer-events-none">
             <Loader2 className="w-4 h-4 animate-spin text-teal-400" />
-            {loading ? '查詢 PACS 影像中…' : '影像載入中…'}
+            {loading ? '查詢中…' : '影像載入中…'}
           </div>
         )}
         {!loading && error && (
@@ -654,7 +654,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
                     ? 'border-teal-400/50 bg-teal-500/25 text-teal-200'
                     : 'border-white/12 bg-white/5 hover:bg-white/15 text-slate-200'
                 }`}
-                title="反相（負片）"
+                title="反相"
               >
                 <Contrast className="w-3.5 h-3.5" />
                 反相
@@ -722,7 +722,7 @@ export default function PacsViewerModal({ chartNumber, an, title, onClose }: Pro
                 ? 'border-teal-400/50 bg-teal-500/25 text-teal-200'
                 : 'border-white/15 bg-white/5 hover:bg-white/15 text-slate-200'
             }`}
-            title="影像調整設定"
+            title="影像調整"
             aria-expanded={settingsOpen}
           >
             <Settings className="w-4 h-4" />
