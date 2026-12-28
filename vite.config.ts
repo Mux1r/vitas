@@ -25,7 +25,7 @@ export default defineConfig(({mode}) => {
       versionFile(),
       VitePWA({
         registerType: 'autoUpdate',
-        // manifest 有兩份（原始／醫療姬），放在 public/ 由 index.html 依圖示風格選用
+        // manifest 有兩份（標誌／角色），放在 public/ 由 index.html 依圖示風格選用
         manifest: false,
         includeAssets: ['icons/*.png', 'icons/brand-mark-*', 'splash*.webp'],
         workbox: {

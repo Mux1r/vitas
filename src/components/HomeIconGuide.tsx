@@ -9,11 +9,10 @@ interface Props {
   iconStyle: IconStyle;
   iconSrc: string;
   onClose: () => void;
-  onLater: () => void;
 }
 
 // 圖示在安裝時就固定了，系統不允許網頁自己換，只能引導使用者重新安裝。
-export default function HomeIconGuide({ platform, iconStyle, iconSrc, onClose, onLater }: Props) {
+export default function HomeIconGuide({ platform, iconStyle, iconSrc, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const link = homeIconLink(window.location.href, iconStyle);
 
@@ -73,8 +72,8 @@ export default function HomeIconGuide({ platform, iconStyle, iconSrc, onClose, o
             ? '院內連線的科別、醫師和 AI 診斷整理不會帶過去。'
             : '解除安裝時不要勾選清除資料，才會保持登入。'}
         </p>
-        <button type="button" onClick={onLater} className="w-full h-10 rounded-full border border-natural-200 text-natural-600 hover:bg-natural-100">
-          <span className="text-xs font-bold">之後再說</span>
+        <button type="button" onClick={onClose} className="w-full h-10 rounded-full border border-natural-200 text-natural-600 hover:bg-natural-100">
+          <span className="text-xs font-bold">關閉</span>
         </button>
       </motion.div>
     </div>
