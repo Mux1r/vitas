@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   Users,
@@ -1847,34 +1848,40 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <InstallPrompt
-          appName="Vitas"
-          installed={installed}
-          hasDeferredPrompt={!!deferredPrompt}
-          onInstall={() => setShowInstallPicker(true)}
-          onPickIcon={() => setShowInstallPicker(true)}
-        />
-
-        <AnimatePresence>
-          {showInstallPicker && (
-            <InstallIconPicker
+        {/* PIN 畫面會鎖住主畫面，安裝視窗放到外面，還沒輸入也能先安裝 */}
+        {createPortal(
+          <div className={`font-sans text-natural-600 ${pinOpen ? 'relative z-[210]' : ''}`}>
+            <InstallPrompt
               appName="Vitas"
-              iconStyle={iconStyle}
-              icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+              installed={installed}
               hasDeferredPrompt={!!deferredPrompt}
-              onInstall={handleInstallApp}
-              onClose={() => setShowInstallPicker(false)}
+              onInstall={() => setShowInstallPicker(true)}
+              onPickIcon={() => setShowInstallPicker(true)}
             />
-          )}
-        </AnimatePresence>
-        <AnimatePresence>
-          {showInstallGuide && (
-            <InstallGuideModal
-              appName="Vitas"
-              onClose={() => setShowInstallGuide(false)}
-            />
-          )}
-        </AnimatePresence>
+    
+            <AnimatePresence>
+              {showInstallPicker && (
+                <InstallIconPicker
+                  appName="Vitas"
+                  iconStyle={iconStyle}
+                  icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+                  hasDeferredPrompt={!!deferredPrompt}
+                  onInstall={handleInstallApp}
+                  onClose={() => setShowInstallPicker(false)}
+                />
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {showInstallGuide && (
+                <InstallGuideModal
+                  appName="Vitas"
+                  onClose={() => setShowInstallGuide(false)}
+                />
+              )}
+            </AnimatePresence>
+          </div>,
+          document.body,
+        )}
 
         <AnimatePresence>
           {showPatientSwitcher && (
