@@ -1,4 +1,5 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  { version: '1.19.0', date: '2026-12-29', items: ['簡化安裝與更換圖示流程：不再自動彈出選圖示或換圖示詢問視窗，切換圖示直接靜默生效；點「安裝 App」時於同一視窗內選好圖示即可安裝。'] },
   { version: '1.18.2', date: '2026-12-29', items: ['Android 安裝步驟改成跟現在的 Chrome 選單一樣。'] },
   { version: '1.18.1', date: '2026-12-29', items: ['檢查清單每筆只留一個選單按鈕，影像從選單打開。', '修正收合時最後跳一下。', '還沒輸入 PIN 也看得到安裝視窗。'] },
   {

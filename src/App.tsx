@@ -33,7 +33,6 @@ import SettingsCommon from './components/SettingsCommon';
 import ControlTile from './components/ControlTile';
 import Feedback from './components/Feedback';
 import HomeIconGuide from './components/HomeIconGuide';
-import HomeIconAsk, { isIconAskOff } from './components/HomeIconAsk';
 import InstallPrompt, { InstallBeforeLogin, InstallGuideModal, InstallIconPicker } from './components/InstallPrompt';
 import Tour, { type TourStep } from './components/Tour';
 import ChangelogModal from './components/ChangelogModal';
@@ -176,8 +175,7 @@ export default function App() {
     const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (manifest) manifest.href = `${import.meta.env.BASE_URL}manifest${iconStyle === 'mascot' ? '-mascot' : ''}.webmanifest`;
   }, [iconStyle]);
-  // 已安裝的 app 圖示不會跟著變，切換後引導使用者重新安裝
-  const [showIconAsk, setShowIconAsk] = useState(false); // 切換圖示後先問要不要也換主畫面的
+  // 已安裝的 app 圖示不會跟著變；切換時靜默更新 App 內圖示，需要換主畫面時由設定「更換圖示」進入步驟
   const [showIconGuide, setShowIconGuide] = useState(false);
   const installed = useInstalled();
   const iconGuidePlatform = installed ? installPlatform(navigator.userAgent, navigator.maxTouchPoints) : null;
@@ -228,7 +226,6 @@ export default function App() {
     if (new URLSearchParams(window.location.search).has('icon')) {
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }
-    if (iconGuidePlatform && !isIconAskOff()) setShowIconAsk(true);
   };
   const [navOpen, setNavOpen] = useState(false);   // topbar 上直接切畫面的下拉
   const [showSchedule, setShowSchedule] = useState(false);
@@ -292,8 +289,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (showIconAsk) setShowIconAsk(false);
-      else if (showIconGuide) setShowIconGuide(false);
+      if (showIconGuide) setShowIconGuide(false);
       else if (showInstallGuide) setShowInstallGuide(false);
       else if (showInstallPicker) setShowInstallPicker(false);
       else if (showChangelog) setShowChangelog(false);
@@ -301,7 +297,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showIconAsk, showIconGuide, showInstallGuide, showInstallPicker, showChangelog]);
+  }, [showIconGuide, showInstallGuide, showInstallPicker, showChangelog]);
 
   const handleDevReset = () => {
     if (!isDevUser || !devMockRef.current) return;
@@ -1810,17 +1806,6 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <AnimatePresence>
-          {showIconAsk && iconGuidePlatform && (
-            <HomeIconAsk
-              platform={iconGuidePlatform}
-              iconSrc={appIconSrc}
-              textClass="text-natural-900"
-              onShowSteps={() => { setShowIconAsk(false); setShowIconGuide(true); }}
-              onClose={() => setShowIconAsk(false)}
-            />
-          )}
-        </AnimatePresence>
         <AnimatePresence>
           {showIconGuide && iconGuidePlatform && (
             <HomeIconGuide

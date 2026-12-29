@@ -26,26 +26,17 @@ export default function HomeIconGuide({ platform, iconStyle, iconSrc, onClose }:
     }
   };
 
-  const copyStep = (
-    <>
-      複製專用連結
-      <span className="mt-1.5 flex items-center gap-2">
-        <span className="flex-1 min-w-0 break-all select-all rounded-lg px-2.5 py-2 text-[11px] bg-natural-50 text-natural-700">{link}</span>
-        <button type="button" onClick={copy} className="shrink-0 h-9 px-3 rounded-full flex items-center gap-1.5 btn-main">
-          {copied ? <Check className="draw w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-          <span className="text-xs font-bold" aria-live="polite">{copied ? '已複製' : '複製'}</span>
-        </button>
-      </span>
-    </>
-  );
-
   const steps: ReactNode[] =
     platform === 'ios'
-      ? [copyStep, '用 Safari 打開連結，點「分享」→「加入主畫面」', '打開新的 Vitas 登入，確認沒問題再刪掉舊的']
+      ? [
+          '點下方「複製專用連結」，用 Safari 開啟',
+          '點「分享」→「加入主畫面」，登入確認後再刪舊圖示',
+        ]
       : [
-          copyStep,
-          platform === 'windows' ? '在「開始」選單對 Vitas 按右鍵，選「解除安裝」' : '長按主畫面上的 Vitas，選「解除安裝」',
-          platform === 'windows' ? '用原本的瀏覽器打開連結，點網址列右邊的安裝圖示' : '用原本的瀏覽器打開連結，點「⋮」→「安裝應用程式」',
+          platform === 'windows'
+            ? '在開始選單對 Vitas 按右鍵 →「解除安裝」（勿勾清除資料）'
+            : '長按主畫面上的 Vitas →「解除安裝」（勿勾清除資料）',
+          '點下方「複製專用連結」用瀏覽器開啟，進設定點「安裝 App」',
         ];
 
   return (
@@ -67,14 +58,19 @@ export default function HomeIconGuide({ platform, iconStyle, iconSrc, onClose }:
             </li>
           ))}
         </ol>
-        <p className="text-xs leading-relaxed text-natural-500">
-          {platform === 'ios'
-            ? '院內連線的科別、醫師和 AI 診斷整理不會帶過去。'
-            : '解除安裝時不要勾選清除資料，才會保持登入。'}
-        </p>
-        <button type="button" onClick={onClose} className="w-full h-10 rounded-full border border-natural-200 text-natural-600 hover:bg-natural-100">
-          <span className="text-xs font-bold">關閉</span>
-        </button>
+        <div className="break-all select-all rounded-xl px-3 py-2 text-[11px] bg-natural-50 text-natural-600">{link}</div>
+        {platform === 'ios' && (
+          <p className="text-xs leading-relaxed text-natural-500">院內連線的科別、醫師和 AI 診斷整理不會帶過去。</p>
+        )}
+        <div className="space-y-2">
+          <button type="button" onClick={copy} className="w-full h-10 rounded-full flex items-center justify-center gap-1.5 btn-main cursor-pointer">
+            {copied ? <Check className="draw w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="text-xs font-bold" aria-live="polite">{copied ? '已複製連結' : '複製專用連結'}</span>
+          </button>
+          <button type="button" onClick={onClose} className="w-full h-9 rounded-full text-natural-600 opacity-80 cursor-pointer">
+            <span className="text-xs font-bold">關閉</span>
+          </button>
+        </div>
       </motion.div>
     </div>
   );
