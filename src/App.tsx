@@ -33,10 +33,11 @@ import ControlTile from './components/ControlTile';
 import Feedback from './components/Feedback';
 import HomeIconGuide from './components/HomeIconGuide';
 import HomeIconAsk, { isIconAskOff } from './components/HomeIconAsk';
-import InstallPrompt, { InstallBeforeLogin, InstallGuideModal, InstallIconPicker, isAppStandalone } from './components/InstallPrompt';
+import InstallPrompt, { InstallBeforeLogin, InstallGuideModal, InstallIconPicker } from './components/InstallPrompt';
 import Tour, { type TourStep } from './components/Tour';
 import ChangelogModal from './components/ChangelogModal';
-import { installedPlatform, type IconStyle } from './homeIcon';
+import { installPlatform, type IconStyle } from './homeIcon';
+import { useInstalled } from './installState';
 import { Patient, STATUS_TONE, GENDER_TEXT, relDay, asText } from './types';
 import {
   HisInpatient,
@@ -177,8 +178,8 @@ export default function App() {
   // 已安裝的 app 圖示不會跟著變，切換後引導使用者重新安裝
   const [showIconAsk, setShowIconAsk] = useState(false); // 切換圖示後先問要不要也換主畫面的
   const [showIconGuide, setShowIconGuide] = useState(false);
-  const [iconGuidePlatform] = useState(installedPlatform);
-  const [isStandalone] = useState(isAppStandalone);
+  const installed = useInstalled();
+  const iconGuidePlatform = installed ? installPlatform(navigator.userAgent, navigator.maxTouchPoints) : null;
   const [deferredPrompt, setDeferredPrompt] = useState<any>(() => (window as any).__installPrompt ?? null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [showInstallPicker, setShowInstallPicker] = useState(false);
@@ -1848,7 +1849,7 @@ export default function App() {
 
         <InstallPrompt
           appName="Vitas"
-          isStandalone={isStandalone}
+          installed={installed}
           hasDeferredPrompt={!!deferredPrompt}
           onInstall={() => setShowInstallPicker(true)}
           onPickIcon={() => setShowInstallPicker(true)}

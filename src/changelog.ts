@@ -1,5 +1,10 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.18.0',
+    date: '2026-12-29',
+    items: ['只要還沒安裝，每次打開都會提醒，可以選「不再提醒」；之後仍可從設定的「安裝 App」安裝。', '設定裡同一顆按鈕，沒安裝時是「安裝 App」，裝好後變成「更換圖示」。'],
+  },
+  {
     version: '1.17.1',
     date: '2026-12-29',
     items: ['小修正。'],
