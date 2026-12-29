@@ -1,4 +1,5 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  { version: '1.18.2', date: '2026-12-29', items: ['Android 安裝步驟改成跟現在的 Chrome 選單一樣。'] },
   { version: '1.18.1', date: '2026-12-29', items: ['檢查清單每筆只留一個選單按鈕，影像從選單打開。', '修正收合時最後跳一下。', '還沒輸入 PIN 也看得到安裝視窗。'] },
   {
     version: '1.18.0',
