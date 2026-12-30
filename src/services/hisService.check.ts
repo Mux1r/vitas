@@ -13,6 +13,7 @@ import {
   getAllergyName,
   formatRenalDosing,
   formatControlledLevel,
+  buildViewerSwitchTargets,
   HisPatientDetail,
   HisPinError,
   HIS_CLUSTER_URL,
@@ -243,6 +244,26 @@ assert.equal(richMed?.code, 'ICOC');
 assert.equal(richMed?.orderType, 'prn');
 assert.equal(richMed?.note, '稀釋於 NS 100mL');
 assert.equal(richMed?.controlled, '3');
+
+// PACS + MO23 快捷切換清單建置（依日期倒序列出有 an 的檢查＋全部與各分類相簿）
+const switchTargets = buildViewerSwitchTargets(
+  [
+    { id: 'his-exm-101', name: 'CXR', orderedDate: '2026-12-28', status: 'resulted' },
+    { id: 'manual-ex-1', name: '手動筆記', orderedDate: '2026-12-29', status: 'resulted' },
+    { id: 'his-exm-202', name: 'CT Neck', orderedDate: '2026-12-29', status: 'resulted' },
+  ],
+  [
+    { recNo: 1, category: 'or', categoryLabel: '手術室', takenAt: '2026-12-29 14:20', date: '2026-12-29', uno: 'u1', thumbUrl: '/api/mo/media-file?uno=u1&w=360', imageUrl: '/api/mo/media-file?uno=u1&w=1600' },
+    { recNo: 2, category: 'ward', categoryLabel: '病房拍照', takenAt: '2026-12-30 08:10', date: '2026-12-30', uno: 'u2', thumbUrl: '/api/mo/media-file?uno=u2&w=360', imageUrl: '/api/mo/media-file?uno=u2&w=1600' },
+  ],
+  'https://wpb005.example'
+);
+assert.equal(switchTargets.length, 5); // 2 PACS + 全部 + 手術室 + 病房
+assert.equal(switchTargets[0].id, 'pacs:202');
+assert.equal(switchTargets[1].id, 'pacs:101');
+assert.equal(switchTargets[2].id, 'photo:all');
+assert.equal(switchTargets[3].id, 'photo:or');
+assert.equal(switchTargets[4].id, 'photo:ward');
 
 console.log('hisService ok');
 

@@ -32,6 +32,7 @@ import {
   RefreshCw,
   MoreVertical,
   Image as ImageIcon,
+  Camera,
   AlertTriangle,
   ExternalLink,
 } from 'lucide-react';
@@ -42,12 +43,16 @@ import {
   fetchHisNursingVitals,
   fetchHisDrugDetail,
   fetchHisAllergies,
+  fetchHisPatientMedia,
+  fetchHisMediaBlobUrl,
+  buildViewerSwitchTargets,
   getAllergyName,
   formatRenalDosing,
   formatControlledLevel,
   HisNursingData,
   HisDrugDetail,
   HisAllergyItem,
+  HisMediaItem,
   splitDiagnosisProblems,
   extractBriefingMarkdown,
   extractBriefingDiagnosis,
@@ -185,6 +190,46 @@ function LiveInput({ value, onChange, onEnter, autoFocus, className, placeholder
   );
 }
 
+const mediaThumbUrlCache = new Map<string, string>();
+const mediaThumbPending = new Map<string, Promise<string>>();
+
+function MediaThumb({ nodeUrl, item, className }: { nodeUrl: string; item: HisMediaItem; className?: string }) {
+  const path = item.thumbUrl || item.imageUrl;
+  const cacheKey = `${nodeUrl}|${path}`;
+  const [src, setSrc] = useState<string>(() => mediaThumbUrlCache.get(cacheKey) || '');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!nodeUrl || !path) return;
+    const hit = mediaThumbUrlCache.get(cacheKey);
+    if (hit) { setSrc(hit); setFailed(false); return; }
+    let cancelled = false;
+    setFailed(false);
+    let p = mediaThumbPending.get(cacheKey);
+    if (!p) {
+      p = fetchHisMediaBlobUrl(nodeUrl, path).then(url => {
+        mediaThumbUrlCache.set(cacheKey, url);
+        return url;
+      }).finally(() => {
+        mediaThumbPending.delete(cacheKey);
+      });
+      mediaThumbPending.set(cacheKey, p);
+    }
+    p.then(url => { if (!cancelled) setSrc(url); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [nodeUrl, path, cacheKey]);
+
+  if (src) {
+    return <img src={src} alt={`${item.categoryLabel} ${item.takenAt || item.date}`} className={className || 'w-full h-full object-cover'} loading="lazy" />;
+  }
+  return (
+    <div className="w-full h-full flex items-center justify-center text-[10px] text-natural-400 bg-natural-100/80">
+      {failed ? '載入失敗' : <Loader2 className="w-3.5 h-3.5 animate-spin opacity-60" />}
+    </div>
+  );
+}
+
 export default function PatientDetails({ patient, onUpdate, onStatusChange, editHeader, jsonOpen, onOpenJson, onCloseJson, otherStays, onOpenStay }: PatientDetailsProps) {
   const [showStays, setShowStays] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
@@ -197,7 +242,12 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   const readCachedAllergies = () =>
     loadPatientSyncMeta(patient.id).allergies ||
     (patient.chartNumber ? loadPatientSyncMeta(`chart:${patient.chartNumber}`).allergies : undefined);
+  const readCachedMedia = () =>
+    loadPatientSyncMeta(patient.id).media ||
+    (patient.chartNumber ? loadPatientSyncMeta(`chart:${patient.chartNumber}`).media : undefined);
   const [allergies, setAllergies] = useState<HisAllergyItem[]>(() => readCachedAllergies() || []);
+  const [mediaItems, setMediaItems] = useState<HisMediaItem[]>(() => readCachedMedia() || []);
+  const [mediaNodeUrl, setMediaNodeUrl] = useState('');
   useEffect(() => {
     setShowStays(false);
     setShowProblems(false);
@@ -206,18 +256,33 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
     setInspectingMed(null);
     const cached = readCachedAllergies();
     setAllergies(cached || []);
-    if (!patient.chartNumber || cached !== undefined) return;
+    const cachedMedia = readCachedMedia();
+    setMediaItems(cachedMedia || []);
+    if (!patient.chartNumber) return;
     let cancelled = false;
     const cfg = loadHisConfig();
-    fetchHisAllergies(cfg.baseUrl, patient.chartNumber)
-      .then((list) => {
+    if (cached === undefined) {
+      fetchHisAllergies(cfg.baseUrl, patient.chartNumber)
+        .then((list) => {
+          if (cancelled) return;
+          setAllergies(list);
+          savePatientSyncMeta(patient.id, { allergies: list });
+          savePatientSyncMeta(`chart:${patient.chartNumber}`, { allergies: list });
+        })
+        .catch(() => {
+          // 離線或未輸入 PIN 時靜默略過，不干擾查房畫面
+        });
+    }
+    fetchHisPatientMedia(cfg.baseUrl, patient.chartNumber)
+      .then((res) => {
         if (cancelled) return;
-        setAllergies(list);
-        savePatientSyncMeta(patient.id, { allergies: list });
-        savePatientSyncMeta(`chart:${patient.chartNumber}`, { allergies: list });
+        setMediaItems(res.items);
+        setMediaNodeUrl(res.nodeUrl);
+        savePatientSyncMeta(patient.id, { media: res.items });
+        savePatientSyncMeta(`chart:${patient.chartNumber}`, { media: res.items });
       })
       .catch(() => {
-        // 離線或未輸入 PIN 時靜默略過，不干擾查房畫面
+        // 離線或未輸入 PIN 時靜默略過
       });
     return () => { cancelled = true; };
   }, [patient.id, patient.chartNumber]);
@@ -712,9 +777,14 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   const [editingExamId, setEditingExamId] = useState<string | null>(null);
   const emptyExamForm = { name: '', orderedDate: today, status: 'pending' as Examination['status'], finding: '', category: '', isAbnormal: false };
   const [examForm, setExamForm] = useState(emptyExamForm);
-  // 分類篩選：null = 全部
-  const [examCat, setExamCat] = useState<ExamCategory | null>(null);
-  const [pacsTarget, setPacsTarget] = useState<{ an: string; title: string } | null>(null);
+  // 分類篩選：null = 全部，'PHOTO' = 院內臨床照片
+  const [examCat, setExamCat] = useState<ExamCategory | 'PHOTO' | null>(null);
+  const [pacsTarget, setPacsTarget] = useState<
+    | { mode: 'pacs'; an: string; title: string; switchId?: string }
+    | { mode: 'photo'; title: string; photos: HisMediaItem[]; initialIndex?: number; switchId?: string }
+    | null
+  >(null);
+  const viewerSwitchTargets = buildViewerSwitchTargets(patient.examinations || [], mediaItems, mediaNodeUrl);
 
   const openAddExam = () => { setEditingExamId(null); setExamForm(emptyExamForm); setShowExamModal(true); };
   const openEditExam = (exam: Examination) => {
@@ -1076,6 +1146,22 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               </div>
             ) : (
               <>
+                {mediaItems.length > 0 && (
+                  <button
+                    onClick={() => setPacsTarget({
+                      mode: 'photo',
+                      title: `臨床照片（全部 ${mediaItems.length} 張）`,
+                      photos: mediaItems,
+                      initialIndex: 0,
+                      switchId: 'photo:all',
+                    })}
+                    title={`檢視臨床照片（共 ${mediaItems.length} 張）`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold leading-none whitespace-nowrap border bg-main-50 text-main-700 border-main-300/70 hover:bg-main-100 cursor-pointer"
+                  >
+                    <Camera className="w-3 h-3 shrink-0" />
+                    <span className="font-mono tabular-nums">{mediaItems.length}</span>
+                  </button>
+                )}
                 {allergies.length > 0 && (
                   <button
                     onClick={() => { setShowAllergies(v => !v); setShowProblems(false); setShowStays(false); }}
@@ -1977,7 +2063,10 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                     const cats = EXAM_CATEGORIES
                       .filter(c => all.some(e => examCategory(e) === c))
                       .sort((a, b) => latestOf(b).localeCompare(latestOf(a)));
-                    const exams = examCat && cats.includes(examCat) ? all.filter(e => examCategory(e) === examCat) : all;
+                    const showPhotoGrid = examCat === 'PHOTO' && mediaItems.length > 0;
+                    const exams = !showPhotoGrid && examCat && examCat !== 'PHOTO' && cats.includes(examCat)
+                      ? all.filter(e => examCategory(e) === examCat)
+                      : all;
 
                     const openExamMenu = (exam: Examination, el: HTMLElement) => {
                       if (activeExamMenu?.exam.id === exam.id) {
@@ -1990,7 +2079,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
 
                     return (
                       <div className="space-y-2.5">
-                        {cats.length > 1 && (
+                        {(cats.length > 1 || mediaItems.length > 0) && (
                           <div className="flex flex-wrap gap-1.5 pb-1">
                             {[null, ...cats].map(c => {
                               const items = c === null ? all : all.filter(e => examCategory(e) === c);
@@ -2011,8 +2100,49 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                 </button>
                               );
                             })}
+                            {mediaItems.length > 0 && (
+                              <button
+                                key="PHOTO"
+                                onClick={() => setExamCat('PHOTO')}
+                                className={`relative inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold ${
+                                  examCat === 'PHOTO' ? 'bg-main-100 text-main-800' : 'text-natural-500 hover:bg-natural-100 hover:text-natural-700'
+                                }`}
+                              >
+                                <Camera className="w-3 h-3 shrink-0" />
+                                照片 <span className="text-[10px] font-mono opacity-70">{mediaItems.length}</span>
+                              </button>
+                            )}
                           </div>
                         )}
+                        {showPhotoGrid ? (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                            {mediaItems.map((m, idx) => (
+                              <button
+                                key={m.uno}
+                                type="button"
+                                onClick={() => setPacsTarget({
+                                  mode: 'photo',
+                                  title: `臨床照片（全部 ${mediaItems.length} 張）`,
+                                  photos: mediaItems,
+                                  initialIndex: idx,
+                                  switchId: 'photo:all',
+                                })}
+                                className="group rounded-xl overflow-hidden border border-natural-200 hover:border-main-400 bg-natural-50 text-left cursor-pointer transition-colors"
+                              >
+                                <div className="relative aspect-[4/3] w-full overflow-hidden bg-natural-100">
+                                  <MediaThumb nodeUrl={mediaNodeUrl} item={m} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" />
+                                  <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-natural-900/70 text-white backdrop-blur-xs">
+                                    {m.categoryLabel}
+                                  </span>
+                                </div>
+                                <div className="px-2 py-1.5 text-[11px] font-mono text-natural-500 truncate tabular-nums">
+                                  {m.takenAt || m.date || '—'}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                        <>
                         {exams.length === 0 && <p className="text-xs text-natural-300 italic py-2">尚無檢查紀錄</p>}
                         {/* 只露日期＋名稱；展開後長按保留原生選字，單點報告或點 ⋮ / 右鍵開浮動操作彈窗 */}
                         <div className="divide-y divide-natural-100">
@@ -2077,6 +2207,8 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                           );
                         })}
                         </div>
+                        </>
+                        )}
                       </div>
                     );
                   })()}
@@ -2150,6 +2282,44 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                       </span>
                       新增待辦…
                     </button>
+
+                    {/* 當日病房／手術室照片縮圖條（方便追蹤術後傷口演化） */}
+                    {(() => {
+                      const dayPhotos = mediaItems.filter(
+                        m => m.date === selectedDay && (m.category === 'ward' || m.category === 'or')
+                      );
+                      if (dayPhotos.length === 0) return null;
+                      return (
+                        <div className="mt-3 pt-3 border-t border-natural-100">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-natural-400 mb-2">
+                            <Camera className="w-3.5 h-3.5 text-main-600" />
+                            <span>當日照片（{dayPhotos.length}）</span>
+                          </div>
+                          <div className="flex gap-2 overflow-x-auto pb-1">
+                            {dayPhotos.map((m, idx) => (
+                              <button
+                                key={m.uno}
+                                type="button"
+                                onClick={() => setPacsTarget({
+                                  mode: 'photo',
+                                  title: `${selectedDay.slice(5).replace('-', '/')} 當日照片（${dayPhotos.length} 張）`,
+                                  photos: dayPhotos,
+                                  initialIndex: idx,
+                                  switchId: `photo:day:${selectedDay}`,
+                                })}
+                                className="relative w-20 h-16 rounded-lg overflow-hidden border border-natural-200 hover:border-main-400 shrink-0 cursor-pointer bg-natural-100"
+                                title={`${m.takenAt || m.date} ${m.categoryLabel}`}
+                              >
+                                <MediaThumb nodeUrl={mediaNodeUrl} item={m} />
+                                <span className="absolute left-1 bottom-1 px-1 py-0.2 rounded text-[9px] font-bold bg-natural-900/70 text-white">
+                                  {m.categoryLabel === '手術室' ? 'OR' : '病房'}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })()}
@@ -2813,8 +2983,10 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                       const ex = activeExamMenu.exam;
                       setActiveExamMenu(null);
                       setPacsTarget({
+                        mode: 'pacs',
                         an: ex.id.replace(/^his-exm-/i, ''),
                         title: `${ex.orderedDate ? ex.orderedDate + ' ' : ''}${ex.name}`,
+                        switchId: `pacs:${ex.id.replace(/^his-exm-/i, '')}`,
                       });
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-main-50 hover:bg-main-100 text-[11px] font-bold text-main-700 cursor-pointer"
@@ -2878,12 +3050,18 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
         )}
       </AnimatePresence>
 
-      {/* ── PACS 影像閱片器 ── */}
+      {/* ── PACS 影像與臨床照片閱覽器 ── */}
       {pacsTarget && patient.chartNumber && (
         <PacsViewerModal
           chartNumber={patient.chartNumber}
-          an={pacsTarget.an}
+          mode={pacsTarget.mode}
+          an={pacsTarget.mode === 'pacs' ? pacsTarget.an : undefined}
           title={pacsTarget.title}
+          photos={pacsTarget.mode === 'photo' ? pacsTarget.photos : undefined}
+          initialPhotoIndex={pacsTarget.mode === 'photo' ? pacsTarget.initialIndex : 0}
+          photoNodeUrl={mediaNodeUrl}
+          activeSwitchId={pacsTarget.switchId}
+          switchTargets={viewerSwitchTargets}
           onClose={() => setPacsTarget(null)}
         />
       )}

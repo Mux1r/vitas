@@ -515,6 +515,90 @@ export interface PacsListResponse {
   nodeUrl: string;
 }
 
+export type HisMediaCategory = 'ward' | 'or' | 'er' | 'opd';
+
+export interface HisMediaItem {
+  recNo: number;
+  vsn?: string;
+  category: HisMediaCategory;
+  categoryLabel: string;
+  typ1?: string;
+  typ2?: string;
+  takenAt: string;
+  date: string;
+  uno: string;
+  seqNo?: number;
+  thumbUrl: string;
+  imageUrl: string;
+}
+
+export interface HisMediaListResponse {
+  ok: boolean;
+  chart: string;
+  count: number;
+  items: HisMediaItem[];
+  nodeUrl: string;
+}
+
+export type ViewerSwitchTarget =
+  | { id: string; kind: 'pacs'; an: string; title: string; subtitle?: string }
+  | { id: string; kind: 'photo'; title: string; subtitle?: string; items: HisMediaItem[]; initialIndex?: number; nodeUrl?: string };
+
+export const MEDIA_CATEGORY_GROUPS: { key: HisMediaCategory; label: string }[] = [
+  { key: 'or', label: '手術室' },
+  { key: 'ward', label: '病房' },
+  { key: 'opd', label: '門診' },
+  { key: 'er', label: '急診' },
+];
+
+export function buildViewerSwitchTargets(
+  examinations: Examination[] = [],
+  media: HisMediaItem[] = [],
+  mediaNodeUrl = ''
+): ViewerSwitchTarget[] {
+  const targets: ViewerSwitchTarget[] = [];
+  const seenAn = new Set<string>();
+  const sortedExams = [...examinations].sort((a, b) => (b.orderedDate || '').localeCompare(a.orderedDate || ''));
+  for (const ex of sortedExams) {
+    const an = (ex.id || '').trim().replace(/^his-exm-/i, '');
+    if (!an || !ex.id?.startsWith('his-exm-') || seenAn.has(an)) continue;
+    seenAn.add(an);
+    const shortDate = ex.orderedDate && ex.orderedDate.length >= 10 ? ex.orderedDate.slice(5, 10).replace('-', '/') : (ex.orderedDate || '');
+    targets.push({
+      id: `pacs:${an}`,
+      kind: 'pacs',
+      an,
+      title: [shortDate, ex.name].filter(Boolean).join(' '),
+      subtitle: ex.orderedDate || '',
+    });
+  }
+  if (media.length > 0) {
+    const firstDate = media[0]?.date || '';
+    targets.push({
+      id: 'photo:all',
+      kind: 'photo',
+      title: `臨床照片（全部 ${media.length} 張）`,
+      subtitle: firstDate,
+      items: media,
+      nodeUrl: mediaNodeUrl,
+    });
+    for (const grp of MEDIA_CATEGORY_GROUPS) {
+      const sub = media.filter(m => m.category === grp.key);
+      if (sub.length > 0) {
+        targets.push({
+          id: `photo:${grp.key}`,
+          kind: 'photo',
+          title: `臨床照片（${grp.label} ${sub.length} 張）`,
+          subtitle: sub[0]?.date || '',
+          items: sub,
+          nodeUrl: mediaNodeUrl,
+        });
+      }
+    }
+  }
+  return targets;
+}
+
 /**
  * 查詢指定檢查單號的 PACS 影像清單，並回傳實際命中的節點網址，
  * 讓後續抓取單張影像時打到同一台已快取 WADO_URL 的節點。
@@ -557,6 +641,64 @@ export async function fetchHisPacsImageBlobUrl(
       headers: pinHeaders(loadHisPin()),
     });
     if (!res.ok) throw new Error(`影像載入失敗 (${res.status})`);
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 查詢病患院內 MO23 臨床照片／繪圖清單，並回傳命中的節點網址供縮圖與原圖沿用。
+ */
+export async function fetchHisPatientMedia(
+  baseUrl: string,
+  chartNumber: string
+): Promise<HisMediaListResponse> {
+  const clean = (chartNumber || '').trim();
+  if (!clean) return { ok: true, chart: '', count: 0, items: [], nodeUrl: '' };
+  const qs = new URLSearchParams({ chart: clean });
+  const path = `/api/mo/media?${qs.toString()}`;
+  const isCluster = isClusterBaseUrl(baseUrl);
+  let node = isCluster ? await resolveHisClusterNode() : baseUrl.trim().replace(/\/+$/, '');
+  try {
+    const res = await singleHisFetch<Omit<HisMediaListResponse, 'nodeUrl'>>(node, path, 15000);
+    return {
+      ok: Boolean(res?.ok ?? true),
+      chart: res?.chart || clean,
+      count: Array.isArray(res?.items) ? res.items.length : 0,
+      items: Array.isArray(res?.items) ? res.items : [],
+      nodeUrl: node,
+    };
+  } catch (err) {
+    if (!isCluster) throw err;
+    cachedActiveNode = null;
+    node = await resolveHisClusterNode(node);
+    const res = await singleHisFetch<Omit<HisMediaListResponse, 'nodeUrl'>>(node, path, 15000);
+    return {
+      ok: Boolean(res?.ok ?? true),
+      chart: res?.chart || clean,
+      count: Array.isArray(res?.items) ? res.items.length : 0,
+      items: Array.isArray(res?.items) ? res.items : [],
+      nodeUrl: node,
+    };
+  }
+}
+
+export async function fetchHisMediaBlobUrl(
+  nodeUrl: string,
+  pathUrl: string
+): Promise<string> {
+  const base = (nodeUrl || '').replace(/\/+$/, '');
+  const fullUrl = /^https?:\/\//i.test(pathUrl) ? pathUrl : `${base}${pathUrl}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(fullUrl, {
+      signal: controller.signal,
+      headers: pinHeaders(loadHisPin()),
+    });
+    if (!res.ok) throw new Error(`照片載入失敗 (${res.status})`);
     const blob = await res.blob();
     return URL.createObjectURL(blob);
   } finally {
@@ -913,6 +1055,7 @@ export interface PatientSyncMeta {
   aiDiagnosis?: string;
   nursing?: HisNursingData;
   allergies?: HisAllergyItem[];
+  media?: HisMediaItem[];
 }
 
 const SYNC_META_KEY = 'ent_his_sync_meta';
