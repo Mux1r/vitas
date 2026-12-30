@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.21.1',
+    date: '2026-12-30',
+    items: [
+      '修正藥物過敏標籤清單空白與含腎功能劑量調整的院內藥典詳情彈窗異常，補上停用狀態、管制級別、極量單位與替代藥品碼顯示。',
+    ],
+  },
+  {
     version: '1.21.0',
     date: '2026-12-30',
     items: [

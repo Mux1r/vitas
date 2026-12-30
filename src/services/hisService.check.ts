@@ -9,6 +9,10 @@ import {
   applyAiDiagnosisToPatient,
   normalizeLabName,
   normalizeLabCategory,
+  normalizeHisAllergies,
+  getAllergyName,
+  formatRenalDosing,
+  formatControlledLevel,
   HisPatientDetail,
   HisPinError,
   HIS_CLUSTER_URL,
@@ -190,6 +194,55 @@ const mergedNormLab = mergeHisDetailIntoPatient(oldLabPatient, {
 assert.equal(mergedNormLab.labTests.length, 1);
 assert.equal(mergedNormLab.labTests[0].name, 'CRP');
 assert.equal(mergedNormLab.labTests[0].abnormalDir, 'H');
+
+// his-bridge v1.36.0 過敏史欄位（{ name } 與舊 { drug } 相容）
+const normAllergies = normalizeHisAllergies([
+  { name: 'Penicillin', type: '藥', date: '2025-04-10' },
+  { drug: 'NSAID' },
+  { name: '  ' },
+]);
+assert.equal(normAllergies.length, 2);
+assert.equal(getAllergyName(normAllergies[0]), 'Penicillin');
+assert.equal(normAllergies[0].drug, 'Penicillin');
+assert.equal(getAllergyName(normAllergies[1]), 'NSAID');
+
+// his-bridge v1.36.0 renalDosing 回傳物件（{ H1, H3 }）與字串雙相容，不應拋錯
+assert.equal(formatRenalDosing({ H1: '1.00', H3: '0.50' }), 'H1: 1.00 · H3: 0.50');
+assert.equal(formatRenalDosing('CrCl < 30 減半'), 'CrCl < 30 減半');
+assert.equal(formatRenalDosing(undefined), '');
+assert.equal(formatControlledLevel('4'), '4');
+assert.equal(formatControlledLevel(2), '2');
+assert.equal(formatControlledLevel(0), '');
+assert.equal(formatControlledLevel(''), '');
+
+// 合併擴充用藥欄位（code/orderType/note/days/qty/selfPay/prescriber/lastGivenAt/controlled）
+const mergedRichMed = mergeHisDetailIntoPatient(basePatient, {
+  ...detail,
+  medications: [
+    {
+      id: 'his-med-200-ICOC',
+      code: 'ICOC',
+      name: 'Cleocin 300mg',
+      dose: '300 mg',
+      frequency: 'Q8H',
+      route: 'IVD',
+      orderType: 'prn',
+      note: '稀釋於 NS 100mL',
+      days: 3,
+      qty: 9,
+      selfPay: true,
+      prescriber: '王醫師',
+      lastGivenAt: '2026-12-29 22:00',
+      controlled: '3',
+      startDate: '2026-12-10',
+    },
+  ],
+});
+const richMed = mergedRichMed.medications.find(m => m.id === 'his-med-200-ICOC');
+assert.equal(richMed?.code, 'ICOC');
+assert.equal(richMed?.orderType, 'prn');
+assert.equal(richMed?.note, '稀釋於 NS 100mL');
+assert.equal(richMed?.controlled, '3');
 
 console.log('hisService ok');
 

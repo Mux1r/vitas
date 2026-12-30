@@ -42,6 +42,9 @@ import {
   fetchHisNursingVitals,
   fetchHisDrugDetail,
   fetchHisAllergies,
+  getAllergyName,
+  formatRenalDosing,
+  formatControlledLevel,
   HisNursingData,
   HisDrugDetail,
   HisAllergyItem,
@@ -1076,7 +1079,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 {allergies.length > 0 && (
                   <button
                     onClick={() => { setShowAllergies(v => !v); setShowProblems(false); setShowStays(false); }}
-                    title={`藥物過敏：${allergies.map(a => a.drug).join('、')}`}
+                    title={`藥物過敏：${allergies.map(getAllergyName).filter(Boolean).join('、')}`}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold leading-none whitespace-nowrap border ${
                       showAllergies
                         ? 'bg-alert-500 text-white border-alert-500'
@@ -1145,7 +1148,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                   <ul className="max-h-60 overflow-y-auto divide-y divide-natural-100">
                     {allergies.map((al, idx) => (
                       <li key={idx} className="px-3.5 py-2.5 flex items-baseline justify-between gap-2">
-                        <span className="text-xs font-bold text-alert-700 break-words">{al.drug}</span>
+                        <span className="text-xs font-bold text-alert-700 break-words">{getAllergyName(al) || '未命名過敏原'}</span>
                         <span className="text-[11px] font-mono text-natural-400 shrink-0">
                           {[al.type, al.date].filter(Boolean).join(' · ')}
                         </span>
@@ -1734,9 +1737,9 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                       自費
                                     </span>
                                   )}
-                                  {med.controlled && med.controlled > 0 && (
+                                  {formatControlledLevel(med.controlled) && (
                                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-alert-50 text-alert-700 border-alert-400/50 shrink-0">
-                                      管{med.controlled}
+                                      管{formatControlledLevel(med.controlled)}
                                     </span>
                                   )}
                                 </div>
@@ -2353,9 +2356,19 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                 {!drugDetailLoading && drugDetail && (
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap gap-1.5">
+                      {drugDetail.status && drugDetail.status !== 'active' && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-alert-50 text-alert-700 border border-alert-300">
+                          {drugDetail.status === 'discontinued' ? '已停用' : '暫停'}
+                        </span>
+                      )}
                       {drugDetail.atcCode && (
                         <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-natural-100 text-natural-600">
                           ATC {drugDetail.atcCode}
+                        </span>
+                      )}
+                      {formatControlledLevel(drugDetail.controlled) && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-alert-50 text-alert-700 border border-alert-300">
+                          管制 {formatControlledLevel(drugDetail.controlled)} 級
                         </span>
                       )}
                       {drugDetail.pregnancy && (
@@ -2379,11 +2392,12 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                       ['成分學名', drugDetail.genericName],
                       ['規格含量', drugDetail.content],
                       ['適應症', drugDetail.indication],
-                      ['用法用量', drugDetail.dosage],
+                      ['服法警語', drugDetail.dosage],
                       ['服藥時間', drugDetail.acPc],
                       ['飲食與警語', drugDetail.dietaryAdvice?.join('；')],
-                      ['每日極量', drugDetail.maxDailyDose],
-                      ['腎功能調整', drugDetail.renalDosing],
+                      ['每日極量', drugDetail.maxDailyDose ? [drugDetail.maxDailyDose, drugDetail.doseUnit].filter(Boolean).join(' ') : ''],
+                      ['腎功能調整', formatRenalDosing(drugDetail.renalDosing)],
+                      ['替代藥品碼', drugDetail.subCode],
                     ] as [string, string | undefined][])
                       .filter(([, val]) => val && val.trim())
                       .map(([label, val]) => (

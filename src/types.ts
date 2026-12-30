@@ -71,7 +71,7 @@ export interface Medication {
   selfPay?: boolean;
   prescriber?: string;
   lastGivenAt?: string;
-  controlled?: number;
+  controlled?: number | string;
 }
 
 export interface LabTest {

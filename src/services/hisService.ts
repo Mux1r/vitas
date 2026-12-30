@@ -90,17 +90,61 @@ export interface HisNursingData {
 }
 
 export interface HisAllergyItem {
-  drug: string;
+  name?: string;
+  drug?: string;
   type?: string;
   date?: string;
 }
 
+export function getAllergyName(item: HisAllergyItem): string {
+  return (item.name || item.drug || '').trim();
+}
+
+export function normalizeHisAllergies(raw: unknown): HisAllergyItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: HisAllergyItem[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== 'object') continue;
+    const rec = r as Record<string, unknown>;
+    const label = String(rec.name ?? rec.drug ?? '').trim();
+    if (!label) continue;
+    const item: HisAllergyItem = { name: label, drug: label };
+    const type = typeof rec.type === 'string' ? rec.type.trim() : '';
+    const date = typeof rec.date === 'string' ? rec.date.trim() : '';
+    if (type) item.type = type;
+    if (date) item.date = date;
+    out.push(item);
+  }
+  return out;
+}
+
+export function formatRenalDosing(val?: string | Record<string, string>): string {
+  if (!val) return '';
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'object') {
+    return Object.entries(val)
+      .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+      .map(([k, v]) => `${k}: ${String(v).trim()}`)
+      .join(' · ');
+  }
+  return '';
+}
+
+export function formatControlledLevel(val?: number | string): string {
+  if (val === undefined || val === null) return '';
+  const s = String(val).trim();
+  if (!s || s === '0') return '';
+  return s;
+}
+
 export interface HisDrugDetail {
   code: string;
+  status?: string;
   brandName?: string;
   chineseName?: string;
   genericName?: string;
   content?: string;
+  doseUnit?: string;
   atcCode?: string;
   indication?: string;
   dosage?: string;
@@ -108,10 +152,10 @@ export interface HisDrugDetail {
   dietaryAdvice?: string[];
   pregnancy?: string;
   highAlert?: boolean;
-  controlled?: number;
+  controlled?: number | string;
   maxDailyDose?: string;
   tdmRequired?: boolean;
-  renalDosing?: string;
+  renalDosing?: string | Record<string, string>;
   subCode?: string;
   appearance?: string;
 }
@@ -375,7 +419,11 @@ export async function fetchHisPatientDetail(
   if (opts?.vsn) qs.set('vsn', opts.vsn);
   if (opts?.idNo) qs.set('id_no', opts.idNo);
   if (opts?.division) qs.set('div', opts.division);
-  return hisFetch<HisPatientDetail>(baseUrl, `/api/mo/patient-detail?${qs.toString()}`, 25000);
+  const data = await hisFetch<HisPatientDetail>(baseUrl, `/api/mo/patient-detail?${qs.toString()}`, 25000);
+  if (Array.isArray(data.allergies)) {
+    data.allergies = normalizeHisAllergies(data.allergies);
+  }
+  return data;
 }
 
 export async function fetchHisNursingVitals(
@@ -416,12 +464,12 @@ export async function fetchHisAllergies(
   const clean = (chartNumber || '').trim();
   if (!clean) return [];
   const qs = new URLSearchParams({ chart: clean });
-  const data = await hisFetch<{ allergies?: HisAllergyItem[] }>(
+  const data = await hisFetch<{ allergies?: unknown }>(
     baseUrl,
     `/api/mo/allergies?${qs.toString()}`,
     12000
   );
-  return Array.isArray(data.allergies) ? data.allergies : [];
+  return normalizeHisAllergies(data.allergies);
 }
 
 export interface HisPatientLookupResult {
