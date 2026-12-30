@@ -89,6 +89,33 @@ export interface HisNursingData {
   fetchedAt?: string;
 }
 
+export interface HisAllergyItem {
+  drug: string;
+  type?: string;
+  date?: string;
+}
+
+export interface HisDrugDetail {
+  code: string;
+  brandName?: string;
+  chineseName?: string;
+  genericName?: string;
+  content?: string;
+  atcCode?: string;
+  indication?: string;
+  dosage?: string;
+  acPc?: string;
+  dietaryAdvice?: string[];
+  pregnancy?: string;
+  highAlert?: boolean;
+  controlled?: number;
+  maxDailyDose?: string;
+  tdmRequired?: boolean;
+  renalDosing?: string;
+  subCode?: string;
+  appearance?: string;
+}
+
 export interface HisPatientDetail {
   chartNumber: string;
   diagnosis: string;
@@ -99,6 +126,7 @@ export interface HisPatientDetail {
   labTests: LabTest[];
   examinations: Examination[];
   nursing?: HisNursingData;
+  allergies?: HisAllergyItem[];
   elapsedMs?: number;
 }
 
@@ -358,6 +386,42 @@ export async function fetchHisNursingVitals(
   const qs = new URLSearchParams({ chart: chartNumber, div: division });
   const data = await hisFetch<{ nursing?: HisNursingData }>(baseUrl, `/api/np/vitals?${qs.toString()}`, 15000);
   return data.nursing || {};
+}
+
+const drugDetailCache = new Map<string, HisDrugDetail>();
+
+export async function fetchHisDrugDetail(
+  baseUrl: string,
+  code: string
+): Promise<HisDrugDetail> {
+  const clean = (code || '').trim().toUpperCase();
+  if (!clean) throw new Error('無藥品代碼');
+  const cached = drugDetailCache.get(clean);
+  if (cached) return cached;
+  const qs = new URLSearchParams({ code: clean });
+  const data = await hisFetch<HisDrugDetail & { ok?: boolean; drug?: HisDrugDetail }>(
+    baseUrl,
+    `/api/mo/drug?${qs.toString()}`,
+    12000
+  );
+  const detail: HisDrugDetail = data.drug ? data.drug : data;
+  drugDetailCache.set(clean, detail);
+  return detail;
+}
+
+export async function fetchHisAllergies(
+  baseUrl: string,
+  chartNumber: string
+): Promise<HisAllergyItem[]> {
+  const clean = (chartNumber || '').trim();
+  if (!clean) return [];
+  const qs = new URLSearchParams({ chart: clean });
+  const data = await hisFetch<{ allergies?: HisAllergyItem[] }>(
+    baseUrl,
+    `/api/mo/allergies?${qs.toString()}`,
+    12000
+  );
+  return Array.isArray(data.allergies) ? data.allergies : [];
 }
 
 export interface HisPatientLookupResult {
@@ -800,6 +864,7 @@ export interface PatientSyncMeta {
   briefingDataHash?: string;
   aiDiagnosis?: string;
   nursing?: HisNursingData;
+  allergies?: HisAllergyItem[];
 }
 
 const SYNC_META_KEY = 'ent_his_sync_meta';

@@ -63,6 +63,15 @@ export interface Medication {
   startDate: string;
   endDate?: string;
   stopReason?: string;
+  code?: string;
+  orderType?: 'regular' | 'prn' | 'stat' | 'discharge';
+  note?: string;
+  days?: number;
+  qty?: number;
+  selfPay?: boolean;
+  prescriber?: string;
+  lastGivenAt?: string;
+  controlled?: number;
 }
 
 export interface LabTest {

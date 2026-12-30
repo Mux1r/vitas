@@ -642,8 +642,11 @@ export default function App() {
       });
     }
     const nursing = detail.nursing ? { nursing: { ...detail.nursing, fetchedAt: now } } : {};
-    savePatientSyncMeta(patientId, { hisSyncedAt: now, ...nursing });
-    if (detail.nursing) savePatientSyncMeta(`chart:${chartNumber}`, nursing);
+    const allergies = Array.isArray(detail.allergies) ? { allergies: detail.allergies } : {};
+    savePatientSyncMeta(patientId, { hisSyncedAt: now, ...nursing, ...allergies });
+    if (detail.nursing || Array.isArray(detail.allergies)) {
+      savePatientSyncMeta(`chart:${chartNumber}`, { ...nursing, ...allergies });
+    }
     lastPatientSyncAt.current.set(patientId, Date.now());
     return detail;
   };

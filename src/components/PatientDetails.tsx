@@ -32,13 +32,19 @@ import {
   RefreshCw,
   MoreVertical,
   Image as ImageIcon,
+  AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 import { Medication, LabTest, Examination } from '../types';
 import {
   loadHisConfig,
   generateHisBriefing,
   fetchHisNursingVitals,
+  fetchHisDrugDetail,
+  fetchHisAllergies,
   HisNursingData,
+  HisDrugDetail,
+  HisAllergyItem,
   splitDiagnosisProblems,
   extractBriefingMarkdown,
   extractBriefingDiagnosis,
@@ -179,8 +185,55 @@ function LiveInput({ value, onChange, onEnter, autoFocus, className, placeholder
 export default function PatientDetails({ patient, onUpdate, onStatusChange, editHeader, jsonOpen, onOpenJson, onCloseJson, otherStays, onOpenStay }: PatientDetailsProps) {
   const [showStays, setShowStays] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
+  const [showAllergies, setShowAllergies] = useState(false);
   const [copiedProbIdx, setCopiedProbIdx] = useState<number | null>(null);
-  useEffect(() => { setShowStays(false); setShowProblems(false); setCopiedProbIdx(null); }, [patient.id]);
+  const [inspectingMed, setInspectingMed] = useState<Medication | null>(null);
+  const [drugDetail, setDrugDetail] = useState<HisDrugDetail | null>(null);
+  const [drugDetailLoading, setDrugDetailLoading] = useState(false);
+  const [drugDetailError, setDrugDetailError] = useState('');
+  const readCachedAllergies = () =>
+    loadPatientSyncMeta(patient.id).allergies ||
+    (patient.chartNumber ? loadPatientSyncMeta(`chart:${patient.chartNumber}`).allergies : undefined);
+  const [allergies, setAllergies] = useState<HisAllergyItem[]>(() => readCachedAllergies() || []);
+  useEffect(() => {
+    setShowStays(false);
+    setShowProblems(false);
+    setShowAllergies(false);
+    setCopiedProbIdx(null);
+    setInspectingMed(null);
+    const cached = readCachedAllergies();
+    setAllergies(cached || []);
+    if (!patient.chartNumber || cached !== undefined) return;
+    let cancelled = false;
+    const cfg = loadHisConfig();
+    fetchHisAllergies(cfg.baseUrl, patient.chartNumber)
+      .then((list) => {
+        if (cancelled) return;
+        setAllergies(list);
+        savePatientSyncMeta(patient.id, { allergies: list });
+        savePatientSyncMeta(`chart:${patient.chartNumber}`, { allergies: list });
+      })
+      .catch(() => {
+        // 離線或未輸入 PIN 時靜默略過，不干擾查房畫面
+      });
+    return () => { cancelled = true; };
+  }, [patient.id, patient.chartNumber]);
+
+  const openMedDetail = (med: Medication) => {
+    setInspectingMed(med);
+    setDrugDetail(null);
+    setDrugDetailError('');
+    if (!med.code) {
+      setDrugDetailLoading(false);
+      return;
+    }
+    setDrugDetailLoading(true);
+    const cfg = loadHisConfig();
+    fetchHisDrugDetail(cfg.baseUrl, med.code)
+      .then((d) => setDrugDetail(d))
+      .catch((err: any) => setDrugDetailError(err?.message || '無法讀取院內藥典資料'))
+      .finally(() => setDrugDetailLoading(false));
+  };
   const { primary: primaryDiagnosis, all: allProblems } = splitDiagnosisProblems(patient.diagnosis, patient.problems);
   const [activeTab, setActiveTab] = useState('rounds');
   // 查房卡片內部：待辦／評估項目
@@ -1020,9 +1073,23 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               </div>
             ) : (
               <>
+                {allergies.length > 0 && (
+                  <button
+                    onClick={() => { setShowAllergies(v => !v); setShowProblems(false); setShowStays(false); }}
+                    title={`藥物過敏：${allergies.map(a => a.drug).join('、')}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold leading-none whitespace-nowrap border ${
+                      showAllergies
+                        ? 'bg-alert-500 text-white border-alert-500'
+                        : 'bg-alert-50 text-alert-700 border-alert-500/40 hover:bg-alert-100'
+                    }`}
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>過敏 {allergies.length}</span>
+                  </button>
+                )}
                 {allProblems.length > 1 && (
                   <button
-                    onClick={() => { setShowProblems(v => !v); setShowStays(false); }}
+                    onClick={() => { setShowProblems(v => !v); setShowStays(false); setShowAllergies(false); }}
                     title="問題清單（其他診斷）"
                     className={`inline-flex items-center gap-1 text-xs font-bold leading-none whitespace-nowrap ${
                       showProblems ? 'text-main-700' : 'text-natural-400 hover:text-main-600'
@@ -1062,6 +1129,33 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
               </>
             )}
           </div>
+
+          {/* 過敏紀錄彈窗 */}
+          <AnimatePresence>
+            {showAllergies && allergies.length > 0 && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowAllergies(false)} />
+                <motion.div {...anim.menu}
+                  className="absolute right-0 top-full mt-2 z-40 w-full max-w-[320px] glass rounded-xl overflow-hidden border border-alert-500/30"
+                >
+                  <p className="px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest text-alert-600 bg-alert-50/70 border-b border-alert-200/60 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    藥物過敏紀錄（{allergies.length}）
+                  </p>
+                  <ul className="max-h-60 overflow-y-auto divide-y divide-natural-100">
+                    {allergies.map((al, idx) => (
+                      <li key={idx} className="px-3.5 py-2.5 flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-bold text-alert-700 break-words">{al.drug}</span>
+                        <span className="text-[11px] font-mono text-natural-400 shrink-0">
+                          {[al.type, al.date].filter(Boolean).join(' · ')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
 
           {/* 問題清單彈窗：與過去住院紀錄相同位置，點項目可直接複製 */}
           <AnimatePresence>
@@ -1601,30 +1695,85 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                     return (
                       <div className="divide-y divide-natural-100">
                         {active.length === 0 && <p className="text-xs text-natural-300 italic py-3">這天沒有用藥</p>}
-                        {active.map(med => (
-                          <div key={med.id} className="flex items-center gap-2 min-h-[42px] py-1.5">
-                            {/* 編輯模式下整列就是編輯鈕；右側預留固定高度避免切編輯時上下跳動 */}
-                            <button
-                              onClick={() => openEditMed(med)}
-                              disabled={!editData}
-                              title={editData ? '編輯這筆用藥' : undefined}
-                              className={`flex-1 min-w-0 flex items-baseline gap-2 text-left ${editData ? 'cursor-pointer hover:text-main-700' : 'cursor-default'}`}
-                            >
-                              <span className="text-sm font-bold text-natural-900 shrink-0">{med.name}</span>
-                              <span className="text-xs text-natural-400 truncate">{med.dose} · {med.frequency}{med.route ? ` · ${med.route}` : ''}</span>
-                            </button>
-                            <button
-                              onClick={() => { setStoppingMedId(med.id); setStopReason(''); }}
-                              tabIndex={editData ? 0 : -1}
-                              title="停用"
-                              className={`shrink-0 h-7 flex items-center justify-center text-natural-300 hover:text-alert-500 overflow-hidden widen ${
-                                editData ? 'w-7 opacity-100' : 'w-0 opacity-0 pointer-events-none'
-                              }`}
-                            >
-                              <Ban className="w-3.5 h-3.5 shrink-0" />
-                            </button>
-                          </div>
-                        ))}
+                        {active.map(med => {
+                          const dayNum = med.startDate
+                            ? differenceInCalendarDays(new Date(selectedDay + 'T00:00'), new Date(med.startDate + 'T00:00')) + 1
+                            : null;
+                          const orderBadge =
+                            med.orderType === 'prn'
+                              ? { label: 'PRN', cls: 'bg-amber-50 text-amber-700 border-amber-300/60' }
+                              : med.orderType === 'stat'
+                                ? { label: 'STAT', cls: 'bg-alert-50 text-alert-700 border-alert-400/50' }
+                                : med.orderType === 'discharge'
+                                  ? { label: '出院帶藥', cls: 'bg-info-50 text-info-700 border-info-300/60' }
+                                  : null;
+                          return (
+                            <div key={med.id} className="flex items-start gap-2 min-h-[42px] py-2">
+                              {/* 編輯模式下點整列編輯；檢視模式下點整列開啟院內藥典詳情與 Rixvia 連結 */}
+                              <button
+                                onClick={() => (editData ? openEditMed(med) : openMedDetail(med))}
+                                title={editData ? '編輯這筆用藥' : '點擊查看院內藥品詳情'}
+                                className="flex-1 min-w-0 text-left cursor-pointer group"
+                              >
+                                <div className="flex items-baseline gap-1.5 flex-wrap">
+                                  <span className="text-sm font-bold text-natural-900 group-hover:text-main-700 transition-colors">
+                                    {med.name}
+                                  </span>
+                                  {dayNum !== null && dayNum >= 1 && (
+                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-natural-100 text-natural-600 tabular-nums shrink-0">
+                                      D{dayNum}
+                                    </span>
+                                  )}
+                                  {orderBadge && (
+                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${orderBadge.cls}`}>
+                                      {orderBadge.label}
+                                    </span>
+                                  )}
+                                  {med.selfPay && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-natural-50 text-natural-600 border-natural-300 shrink-0">
+                                      自費
+                                    </span>
+                                  )}
+                                  {med.controlled && med.controlled > 0 && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-alert-50 text-alert-700 border-alert-400/50 shrink-0">
+                                      管{med.controlled}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-xs text-natural-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                  <span>
+                                    {[med.dose, med.frequency, med.route].filter(Boolean).join(' · ')}
+                                  </span>
+                                  {(med.days || med.qty) && (
+                                    <span className="text-natural-400 font-mono text-[11px]">
+                                      · {[med.days ? `${med.days}天` : '', med.qty ? `量${med.qty}` : ''].filter(Boolean).join(' ')}
+                                    </span>
+                                  )}
+                                  {med.lastGivenAt && (
+                                    <span className="text-natural-400 font-mono text-[11px]">
+                                      · 給藥 {med.lastGivenAt}
+                                    </span>
+                                  )}
+                                </div>
+                                {med.note && (
+                                  <p className="text-[11px] text-natural-500 mt-0.5 leading-snug break-words">
+                                    備註：{med.note}
+                                  </p>
+                                )}
+                              </button>
+                              <button
+                                onClick={() => { setStoppingMedId(med.id); setStopReason(''); }}
+                                tabIndex={editData ? 0 : -1}
+                                title="停用"
+                                className={`shrink-0 h-7 mt-0.5 flex items-center justify-center text-natural-300 hover:text-alert-500 overflow-hidden widen ${
+                                  editData ? 'w-7 opacity-100' : 'w-0 opacity-0 pointer-events-none'
+                                }`}
+                              >
+                                <Ban className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                            </div>
+                          );
+                        })}
                         {stopped.length > 0 && (
                           <div className="pt-2.5">
                             <button aria-expanded={showStoppedMeds} onClick={() => setShowStoppedMeds(p => !p)} className="flex items-center gap-1 text-[10px] font-bold text-natural-400 uppercase tracking-widest hover:text-natural-600">
@@ -2146,6 +2295,119 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                     </div>
                   </>
                 )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Hospital Drug Detail Modal ── */}
+      <AnimatePresence>
+        {inspectingMed && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setInspectingMed(null)}>
+            <motion.div {...anim.scrim} className="absolute inset-0 scrim" />
+            <motion.div {...anim.modal}
+              onClick={(e) => e.stopPropagation()}
+              className="relative glass-modal w-full max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden max-h-[85vh] flex flex-col"
+            >
+              <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+                <span className="w-9 h-1 rounded-full bg-natural-200" />
+              </div>
+              <div className="px-4 py-3 border-b border-natural-100 flex items-start justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Pill className="w-4 h-4 text-main-600 shrink-0" />
+                    <h3 className="text-sm font-bold text-natural-900 break-words">{inspectingMed.name}</h3>
+                    {inspectingMed.code && (
+                      <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-main-50 text-main-700">
+                        {inspectingMed.code}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-natural-400 mt-0.5">
+                    {[inspectingMed.dose, inspectingMed.frequency, inspectingMed.route, inspectingMed.prescriber ? `開立：${inspectingMed.prescriber}` : ''].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <button onClick={() => setInspectingMed(null)} aria-label="關閉" className="p-1.5 -mr-1.5 rounded-lg text-natural-400 hover:text-natural-700 hover:bg-natural-100 shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 overflow-y-auto space-y-3 text-xs">
+                {inspectingMed.note && (
+                  <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 text-amber-900">
+                    <span className="font-bold">醫囑備註：</span>{inspectingMed.note}
+                  </div>
+                )}
+                {drugDetailLoading && (
+                  <div className="flex items-center gap-2 text-natural-400 py-4 justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>讀取院內藥品資料中…</span>
+                  </div>
+                )}
+                {!drugDetailLoading && drugDetailError && (
+                  <p className="text-natural-400 text-center py-2">{drugDetailError}</p>
+                )}
+                {!drugDetailLoading && !inspectingMed.code && (
+                  <p className="text-natural-400">此筆用藥無院內代碼，可直接點下方按鈕至 Rixvia 查詢完整藥典。</p>
+                )}
+                {!drugDetailLoading && drugDetail && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {drugDetail.atcCode && (
+                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-natural-100 text-natural-600">
+                          ATC {drugDetail.atcCode}
+                        </span>
+                      )}
+                      {drugDetail.pregnancy && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+                          懷孕 {drugDetail.pregnancy}
+                        </span>
+                      )}
+                      {drugDetail.highAlert && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-alert-50 text-alert-700 border border-alert-300">
+                          高警訊藥品
+                        </span>
+                      )}
+                      {drugDetail.tdmRequired && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-info-50 text-info-700 border border-info-200">
+                          需 TDM 監測
+                        </span>
+                      )}
+                    </div>
+                    {([
+                      ['商品名／中文名', [drugDetail.brandName, drugDetail.chineseName].filter(Boolean).join(' ／ ')],
+                      ['成分學名', drugDetail.genericName],
+                      ['規格含量', drugDetail.content],
+                      ['適應症', drugDetail.indication],
+                      ['用法用量', drugDetail.dosage],
+                      ['服藥時間', drugDetail.acPc],
+                      ['飲食與警語', drugDetail.dietaryAdvice?.join('；')],
+                      ['每日極量', drugDetail.maxDailyDose],
+                      ['腎功能調整', drugDetail.renalDosing],
+                    ] as [string, string | undefined][])
+                      .filter(([, val]) => val && val.trim())
+                      .map(([label, val]) => (
+                        <div key={label} className="space-y-0.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-natural-400">{label}</div>
+                          <div className="text-natural-700 leading-relaxed whitespace-pre-line break-words">{val}</div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+              <div className="px-4 py-3 border-t border-natural-100 flex items-center justify-between gap-2 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <a
+                  href={`https://mux1r.github.io/rixvia/?q=${encodeURIComponent(inspectingMed.code || inspectingMed.name)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-main-50 text-main-700 hover:bg-main-100 border border-main-200"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  在 Rixvia 開啟完整藥典
+                </a>
+                <button onClick={() => setInspectingMed(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-natural-500 hover:text-natural-700 hover:bg-natural-100">
+                  關閉
+                </button>
               </div>
             </motion.div>
           </div>
