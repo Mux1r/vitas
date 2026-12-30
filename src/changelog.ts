@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.2',
+    date: '2026-12-30',
+    items: [
+      '桌面與瀏覽器圖示全面升級為向量標誌版（保留角色版切換），開場載入畫面改為直接播放向量標誌動態繪製動畫。',
+    ],
+  },
+  {
     version: '1.22.1',
     date: '2026-12-30',
     items: [
