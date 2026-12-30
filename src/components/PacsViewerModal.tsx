@@ -622,7 +622,7 @@ export default function PacsViewerModal({
                 onClick={() => stepSwitchTarget(-1)}
                 title="上一筆檢查／相簿 ([)"
                 aria-label="上一筆檢查或相簿"
-                className="w-7 h-7 rounded-lg border border-white/12 bg-white/5 hover:bg-white/15 disabled:opacity-25 flex items-center justify-center shrink-0 cursor-pointer"
+                className="hidden sm:flex w-7 h-7 rounded-lg border border-white/12 bg-white/5 hover:bg-white/15 disabled:opacity-25 items-center justify-center shrink-0 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -649,7 +649,7 @@ export default function PacsViewerModal({
                 onClick={() => stepSwitchTarget(1)}
                 title="下一筆檢查／相簿 (])"
                 aria-label="下一筆檢查或相簿"
-                className="w-7 h-7 rounded-lg border border-white/12 bg-white/5 hover:bg-white/15 disabled:opacity-25 flex items-center justify-center shrink-0 cursor-pointer"
+                className="hidden sm:flex w-7 h-7 rounded-lg border border-white/12 bg-white/5 hover:bg-white/15 disabled:opacity-25 items-center justify-center shrink-0 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

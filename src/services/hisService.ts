@@ -577,7 +577,7 @@ export function buildViewerSwitchTargets(
     targets.push({
       id: 'photo:all',
       kind: 'photo',
-      title: `臨床照片（全部 ${media.length} 張）`,
+      title: `照片 · 全部 (${media.length})`,
       subtitle: firstDate,
       items: media,
       nodeUrl: mediaNodeUrl,
@@ -588,7 +588,7 @@ export function buildViewerSwitchTargets(
         targets.push({
           id: `photo:${grp.key}`,
           kind: 'photo',
-          title: `臨床照片（${grp.label} ${sub.length} 張）`,
+          title: `照片 · ${grp.label} (${sub.length})`,
           subtitle: sub[0]?.date || '',
           items: sub,
           nodeUrl: mediaNodeUrl,

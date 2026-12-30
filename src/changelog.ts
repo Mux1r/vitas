@@ -1,5 +1,13 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.1',
+    date: '2026-12-30',
+    items: [
+      '優化手機版照片閱覽器頂部標題排版、用藥列表非編輯模式可點擊提示，並補強藥典詳情競態防護與縮圖記憶體管理。',
+      '右下角「有新版本」膠囊支援切換深／淺色主題即時同步配色。',
+    ],
+  },
+  {
     version: '1.22.0',
     date: '2026-12-30',
     items: [

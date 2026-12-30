@@ -190,8 +190,23 @@ function LiveInput({ value, onChange, onEnter, autoFocus, className, placeholder
   );
 }
 
+const MAX_MEDIA_THUMB_CACHE = 150;
 const mediaThumbUrlCache = new Map<string, string>();
 const mediaThumbPending = new Map<string, Promise<string>>();
+
+function setCachedThumbUrl(key: string, url: string) {
+  if (mediaThumbUrlCache.has(key)) {
+    mediaThumbUrlCache.delete(key);
+  }
+  mediaThumbUrlCache.set(key, url);
+  while (mediaThumbUrlCache.size > MAX_MEDIA_THUMB_CACHE) {
+    const oldestKey = mediaThumbUrlCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestUrl = mediaThumbUrlCache.get(oldestKey);
+    mediaThumbUrlCache.delete(oldestKey);
+    if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+  }
+}
 
 function MediaThumb({ nodeUrl, item, className }: { nodeUrl: string; item: HisMediaItem; className?: string }) {
   const path = item.thumbUrl || item.imageUrl;
@@ -202,13 +217,19 @@ function MediaThumb({ nodeUrl, item, className }: { nodeUrl: string; item: HisMe
   useEffect(() => {
     if (!nodeUrl || !path) return;
     const hit = mediaThumbUrlCache.get(cacheKey);
-    if (hit) { setSrc(hit); setFailed(false); return; }
+    if (hit) {
+      mediaThumbUrlCache.delete(cacheKey);
+      mediaThumbUrlCache.set(cacheKey, hit);
+      setSrc(hit);
+      setFailed(false);
+      return;
+    }
     let cancelled = false;
     setFailed(false);
     let p = mediaThumbPending.get(cacheKey);
     if (!p) {
       p = fetchHisMediaBlobUrl(nodeUrl, path).then(url => {
-        mediaThumbUrlCache.set(cacheKey, url);
+        setCachedThumbUrl(cacheKey, url);
         return url;
       }).finally(() => {
         mediaThumbPending.delete(cacheKey);
@@ -239,6 +260,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   const [drugDetail, setDrugDetail] = useState<HisDrugDetail | null>(null);
   const [drugDetailLoading, setDrugDetailLoading] = useState(false);
   const [drugDetailError, setDrugDetailError] = useState('');
+  const medDetailSeqRef = useRef(0);
   const readCachedAllergies = () =>
     loadPatientSyncMeta(patient.id).allergies ||
     (patient.chartNumber ? loadPatientSyncMeta(`chart:${patient.chartNumber}`).allergies : undefined);
@@ -253,6 +275,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
     setShowProblems(false);
     setShowAllergies(false);
     setCopiedProbIdx(null);
+    medDetailSeqRef.current++;
     setInspectingMed(null);
     const cached = readCachedAllergies();
     setAllergies(cached || []);
@@ -288,6 +311,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
   }, [patient.id, patient.chartNumber]);
 
   const openMedDetail = (med: Medication) => {
+    const seq = ++medDetailSeqRef.current;
     setInspectingMed(med);
     setDrugDetail(null);
     setDrugDetailError('');
@@ -298,9 +322,17 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
     setDrugDetailLoading(true);
     const cfg = loadHisConfig();
     fetchHisDrugDetail(cfg.baseUrl, med.code)
-      .then((d) => setDrugDetail(d))
-      .catch((err: any) => setDrugDetailError(err?.message || '無法讀取院內藥典資料'))
-      .finally(() => setDrugDetailLoading(false));
+      .then((d) => {
+        if (seq !== medDetailSeqRef.current) return;
+        setDrugDetail(d);
+      })
+      .catch((err: any) => {
+        if (seq !== medDetailSeqRef.current) return;
+        setDrugDetailError(err?.message || '無法讀取院內藥典資料');
+      })
+      .finally(() => {
+        if (seq === medDetailSeqRef.current) setDrugDetailLoading(false);
+      });
   };
   const { primary: primaryDiagnosis, all: allProblems } = splitDiagnosisProblems(patient.diagnosis, patient.problems);
   const [activeTab, setActiveTab] = useState('rounds');
@@ -1150,7 +1182,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                   <button
                     onClick={() => setPacsTarget({
                       mode: 'photo',
-                      title: `臨床照片（全部 ${mediaItems.length} 張）`,
+                      title: `照片 · 全部 (${mediaItems.length})`,
                       photos: mediaItems,
                       initialIndex: 0,
                       switchId: 'photo:all',
@@ -1802,52 +1834,57 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                               <button
                                 onClick={() => (editData ? openEditMed(med) : openMedDetail(med))}
                                 title={editData ? '編輯這筆用藥' : '點擊查看院內藥品詳情'}
-                                className="flex-1 min-w-0 text-left cursor-pointer group"
+                                className="flex-1 min-w-0 text-left cursor-pointer group flex items-center gap-2"
                               >
-                                <div className="flex items-baseline gap-1.5 flex-wrap">
-                                  <span className="text-sm font-bold text-natural-900 group-hover:text-main-700 transition-colors">
-                                    {med.name}
-                                  </span>
-                                  {dayNum !== null && dayNum >= 1 && (
-                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-natural-100 text-natural-600 tabular-nums shrink-0">
-                                      D{dayNum}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                                    <span className="text-sm font-bold text-natural-900 group-hover:text-main-700 transition-colors">
+                                      {med.name}
                                     </span>
-                                  )}
-                                  {orderBadge && (
-                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${orderBadge.cls}`}>
-                                      {orderBadge.label}
+                                    {dayNum !== null && dayNum >= 1 && (
+                                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-natural-100 text-natural-600 tabular-nums shrink-0">
+                                        D{dayNum}
+                                      </span>
+                                    )}
+                                    {orderBadge && (
+                                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${orderBadge.cls}`}>
+                                        {orderBadge.label}
+                                      </span>
+                                    )}
+                                    {med.selfPay && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-natural-50 text-natural-600 border-natural-300 shrink-0">
+                                        自費
+                                      </span>
+                                    )}
+                                    {formatControlledLevel(med.controlled) && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-alert-50 text-alert-700 border-alert-400/50 shrink-0">
+                                        管{formatControlledLevel(med.controlled)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-natural-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                    <span>
+                                      {[med.dose, med.frequency, med.route].filter(Boolean).join(' · ')}
                                     </span>
-                                  )}
-                                  {med.selfPay && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-natural-50 text-natural-600 border-natural-300 shrink-0">
-                                      自費
-                                    </span>
-                                  )}
-                                  {formatControlledLevel(med.controlled) && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-alert-50 text-alert-700 border-alert-400/50 shrink-0">
-                                      管{formatControlledLevel(med.controlled)}
-                                    </span>
+                                    {(med.days || med.qty) && (
+                                      <span className="text-natural-400 font-mono text-[11px]">
+                                        · {[med.days ? `${med.days}天` : '', med.qty ? `量${med.qty}` : ''].filter(Boolean).join(' ')}
+                                      </span>
+                                    )}
+                                    {med.lastGivenAt && (
+                                      <span className="text-natural-400 font-mono text-[11px]">
+                                        · 給藥 {med.lastGivenAt}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {med.note && (
+                                    <p className="text-[11px] text-natural-500 mt-0.5 leading-snug break-words">
+                                      備註：{med.note}
+                                    </p>
                                   )}
                                 </div>
-                                <div className="text-xs text-natural-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                                  <span>
-                                    {[med.dose, med.frequency, med.route].filter(Boolean).join(' · ')}
-                                  </span>
-                                  {(med.days || med.qty) && (
-                                    <span className="text-natural-400 font-mono text-[11px]">
-                                      · {[med.days ? `${med.days}天` : '', med.qty ? `量${med.qty}` : ''].filter(Boolean).join(' ')}
-                                    </span>
-                                  )}
-                                  {med.lastGivenAt && (
-                                    <span className="text-natural-400 font-mono text-[11px]">
-                                      · 給藥 {med.lastGivenAt}
-                                    </span>
-                                  )}
-                                </div>
-                                {med.note && (
-                                  <p className="text-[11px] text-natural-500 mt-0.5 leading-snug break-words">
-                                    備註：{med.note}
-                                  </p>
+                                {!editData && (
+                                  <ChevronRight className="w-3.5 h-3.5 text-natural-300 group-hover:text-main-600 shrink-0 transition-colors" />
                                 )}
                               </button>
                               <button
@@ -2122,7 +2159,7 @@ export default function PatientDetails({ patient, onUpdate, onStatusChange, edit
                                 type="button"
                                 onClick={() => setPacsTarget({
                                   mode: 'photo',
-                                  title: `臨床照片（全部 ${mediaItems.length} 張）`,
+                                  title: `照片 · 全部 (${mediaItems.length})`,
                                   photos: mediaItems,
                                   initialIndex: idx,
                                   switchId: 'photo:all',
