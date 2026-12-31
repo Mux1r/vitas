@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.4',
+    date: '2027-01-01',
+    items: [
+      '更新提示膠囊升級為頂部中央動態島風格，跳出更顯眼。',
+    ],
+  },
+  {
     version: '1.22.3',
     date: '2026-12-31',
     items: [
