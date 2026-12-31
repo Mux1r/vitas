@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.3',
+    date: '2026-12-31',
+    items: [
+      '角色版開場畫面升級為 Vitas 動態分層動畫（向前走進、舉起板夾檢視、自然眨眼與馬尾／耳環擺動）。',
+    ],
+  },
+  {
     version: '1.22.2',
     date: '2026-12-30',
     items: [
