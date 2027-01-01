@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.7',
+    date: '2027-01-02',
+    items: [
+      '修正點擊複製欄位放開時反饋動畫中間出現空心斷層的問題，改為均勻淡出。',
+    ],
+  },
+  {
     version: '1.22.6',
     date: '2027-01-01',
     items: [
