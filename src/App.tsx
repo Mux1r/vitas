@@ -1090,7 +1090,7 @@ export default function App() {
                     aria-live={pendingUpdate ? 'polite' : undefined}
                     className={
                       pendingUpdate
-                        ? 'relative overflow-hidden h-8 rounded-full inline-flex items-center whitespace-nowrap bg-emerald-500/15 border border-emerald-500/40 backdrop-blur-md text-emerald-950 dark:text-emerald-50 pl-2.5 pr-1 gap-1.5 shadow-sm'
+                        ? 'relative overflow-hidden h-8 rounded-full inline-flex items-center whitespace-nowrap island-update text-natural-900 dark:text-white pl-2.5 pr-1 gap-1.5'
                         : 'relative overflow-hidden h-8 rounded-full inline-flex items-center bar-btn text-natural-700 whitespace-nowrap'
                     }
                   >
@@ -1112,7 +1112,7 @@ export default function App() {
                           className="relative z-10 inline-flex items-center gap-1.5 text-[12px] font-bold tracking-wide disabled:opacity-75 cursor-pointer"
                         >
                           {isApplyingUpdate ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" style={{ color: 'var(--island-tone)' }} />
                           ) : (
                             <span className="island-radar-dot" aria-hidden="true" />
                           )}

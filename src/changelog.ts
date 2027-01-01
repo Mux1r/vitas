@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.6',
+    date: '2027-01-01',
+    items: [
+      '頂部更新膠囊改為 Vitas 鼠尾草綠主色配色。',
+    ],
+  },
+  {
     version: '1.22.5',
     date: '2027-01-01',
     items: [
