@@ -25,6 +25,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { subscribeAppUpdate, type PendingAppUpdate } from './lib/appUpdate';
 import * as anim from './motion';
 import SlideList from './components/SlideList';
 import BrandMark from './components/BrandMark';
@@ -228,6 +229,12 @@ export default function App() {
     }
   };
   const [navOpen, setNavOpen] = useState(false);   // topbar 上直接切畫面的下拉
+  const [pendingUpdate, setPendingUpdate] = useState<PendingAppUpdate | null>(null);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+  useEffect(() => subscribeAppUpdate((u) => {
+    setPendingUpdate(u);
+    if (u) setNavOpen(false);
+  }), []);
   const [showSchedule, setShowSchedule] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   // 提到 App：從排程點進病患再返回時，分頁狀態要留著
@@ -1071,19 +1078,77 @@ export default function App() {
                   <BrandMark mascot={iconStyle === 'mascot'} className="w-7 h-7 -m-0.5 shrink-0 max-[350px]:hidden" />
                   <BrandName />
                 </span>
-                <div className="relative" onKeyDown={e => { if (e.key === 'Escape') setNavOpen(false); }}>
-                  <button
-                    onClick={() => { setNavOpen(v => !v); loadGuide(); }}
-                    title="切換功能"
-                    aria-haspopup="menu"
-                    aria-expanded={navOpen}
-                    data-tour="nav"
-                    className="bar-btn flex items-center gap-1.5 max-[350px]:gap-1 ml-2.5 max-[350px]:ml-1.5 pl-3 pr-2 text-[13px] font-bold text-natural-700 whitespace-nowrap"
+                <div className="relative ml-2.5 max-[350px]:ml-1.5" onKeyDown={e => { if (e.key === 'Escape') setNavOpen(false); }}>
+                  <motion.div
+                    layout
+                    animate={pendingUpdate ? { scale: [1, 1.07, 0.97, 1] } : { scale: 1 }}
+                    transition={{
+                      layout: { type: 'spring', stiffness: 520, damping: 28, mass: 0.72 },
+                      scale: { duration: 0.46, ease: [0.22, 1.28, 0.36, 1] },
+                    }}
+                    role={pendingUpdate ? 'status' : undefined}
+                    aria-live={pendingUpdate ? 'polite' : undefined}
+                    className={
+                      pendingUpdate
+                        ? 'relative overflow-hidden h-8 rounded-full inline-flex items-center whitespace-nowrap bg-emerald-500/15 border border-emerald-500/40 backdrop-blur-md text-emerald-950 dark:text-emerald-50 pl-2.5 pr-1 gap-1.5 shadow-sm'
+                        : 'relative overflow-hidden h-8 rounded-full inline-flex items-center bar-btn text-natural-700 whitespace-nowrap'
+                    }
                   >
-                    <span key={currentView} className="tick">{current.label}</span>
-                    {current.count !== undefined && <span className="max-[350px]:hidden text-[11px] text-natural-400 tabular-nums">{current.count}</span>}
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                  </button>
+                    {pendingUpdate && <span className="island-sheen" aria-hidden="true" />}
+                    {pendingUpdate ? (
+                      <>
+                        <motion.button
+                          layout="position"
+                          type="button"
+                          disabled={isApplyingUpdate}
+                          initial={{ opacity: 0, filter: 'blur(4px)' }}
+                          animate={{ opacity: 1, filter: 'blur(0px)' }}
+                          transition={{ duration: 0.22 }}
+                          onClick={async () => {
+                            if (isApplyingUpdate) return;
+                            setIsApplyingUpdate(true);
+                            await pendingUpdate.apply();
+                          }}
+                          className="relative z-10 inline-flex items-center gap-1.5 text-[12px] font-bold tracking-wide disabled:opacity-75 cursor-pointer"
+                        >
+                          {isApplyingUpdate ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
+                          ) : (
+                            <span className="island-radar-dot" aria-hidden="true" />
+                          )}
+                          <span>{isApplyingUpdate ? '更新中…' : '立即更新'}</span>
+                        </motion.button>
+                        {!isApplyingUpdate && (
+                          <motion.button
+                            layout="position"
+                            type="button"
+                            initial={{ opacity: 0, scale: 0.5 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ type: 'spring', stiffness: 500, damping: 24, delay: 0.08 }}
+                            onClick={() => pendingUpdate.dismiss()}
+                            aria-label="稍後更新"
+                            className="relative z-10 w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/15 opacity-75 hover:opacity-100 transition-colors cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </motion.button>
+                        )}
+                      </>
+                    ) : (
+                      <motion.button
+                        layout="position"
+                        onClick={() => { setNavOpen(v => !v); loadGuide(); }}
+                        title="切換功能"
+                        aria-haspopup="menu"
+                        aria-expanded={navOpen}
+                        data-tour="nav"
+                        className="flex items-center gap-1.5 max-[350px]:gap-1 pl-3 pr-2 h-full text-[13px] font-bold text-natural-700 whitespace-nowrap"
+                      >
+                        <span key={currentView} className="tick">{current.label}</span>
+                        {current.count !== undefined && <span className="max-[350px]:hidden text-[11px] text-natural-400 tabular-nums">{current.count}</span>}
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                      </motion.button>
+                    )}
+                  </motion.div>
                   <AnimatePresence>
                     {navOpen && (
                       <>

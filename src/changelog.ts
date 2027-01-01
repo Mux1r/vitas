@@ -1,5 +1,13 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.5',
+    date: '2027-01-01',
+    items: [
+      '將 PWA manifest theme_color 改為深色底（#1d2025），消除 Android 獨立視窗最底部出現有色手勢列邊條的問題。',
+      '將新版本「立即更新」提示融合進頂部功能選單膠囊，以動態島彈性變形與掃光動畫呈現。',
+    ],
+  },
+  {
     version: '1.22.4',
     date: '2027-01-01',
     items: [
