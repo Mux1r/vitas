@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.9',
+    date: '2027-01-02',
+    items: [
+      '所有 App 圖示（標誌款／角色款）皆套用 22.5% 柔和圓角，不再是直角方塊。',
+    ],
+  },
+  {
     version: '1.22.8',
     date: '2027-01-02',
     items: [
