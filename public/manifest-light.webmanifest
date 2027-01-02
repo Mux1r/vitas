@@ -1,0 +1,39 @@
+{
+  "name": "Vitas 查房",
+  "short_name": "Vitas 查房",
+  "description": "Ward Round Patient Management",
+  "theme_color": "#1d2025",
+  "background_color": "#f7f4ef",
+  "display": "standalone",
+  "lang": "zh-TW",
+  "start_url": "/vitas/",
+  "scope": "/vitas/",
+  "related_applications": [
+    { "platform": "webapp", "url": "https://mux1r.github.io/vitas/manifest.webmanifest" },
+    { "platform": "webapp", "url": "https://mux1r.github.io/vitas/manifest-light.webmanifest" },
+    { "platform": "webapp", "url": "https://mux1r.github.io/vitas/manifest-mascot.webmanifest" }
+  ],
+  "icons": [
+    {
+      "src": "/vitas/icons/pwa-light-64x64.png?v=1",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/vitas/icons/pwa-light-192x192.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/vitas/icons/pwa-light-512x512.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/vitas/icons/maskable-icon-512x512.png?v=4",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

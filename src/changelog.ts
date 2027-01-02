@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.11',
+    date: '2027-01-02',
+    items: [
+      '安裝與更換圖示新增三款可選（深色標誌／淺色標誌／角色圖示），並依目前深淺主題自動預選。',
+    ],
+  },
+  {
     version: '1.22.10',
     date: '2027-01-02',
     items: [

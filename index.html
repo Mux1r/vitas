@@ -39,13 +39,18 @@
           var asked = params.get("icon");
           var saved = localStorage.getItem(key);
           var standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-          if ((asked === "pro" || asked === "mascot") && !(standalone && saved)) {
+          if ((asked === "pro" || asked === "pro-light" || asked === "mascot") && !(standalone && saved)) {
             saved = asked;
             localStorage.setItem(key, saved);
           }
-          var mascot = saved === "mascot";
-          if (mascot) document.querySelector('link[rel="manifest"]').href = "/vitas/manifest-mascot.webmanifest";
-          if (mascot) document.querySelector('link[rel="apple-touch-icon"]').href = "/vitas/icons/mascot-192x192.png?v=3";
+          if (saved === "mascot") {
+            document.querySelector('link[rel="manifest"]').href = "/vitas/manifest-mascot.webmanifest?v=5";
+            document.querySelector('link[rel="apple-touch-icon"]').href = "/vitas/icons/mascot-192x192.png?v=4";
+          } else if (saved === "pro-light") {
+            document.querySelector('link[rel="manifest"]').href = "/vitas/manifest-light.webmanifest?v=1";
+            document.querySelector('link[rel="icon"][type="image/png"]').href = "/vitas/icons/pwa-light-64x64.png?v=1";
+            document.querySelector('link[rel="apple-touch-icon"]').href = "/vitas/icons/apple-touch-icon-light-180x180.png?v=1";
+          }
         } catch (e) {}
       })();
     </script>

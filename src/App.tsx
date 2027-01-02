@@ -161,20 +161,21 @@ export default function App() {
   }, [darkMode]);
   const [iconStyle, setIconStyle] = useState<IconStyle>(() => {
     try {
-      return localStorage.getItem('ent_list_icon_style') === 'mascot' ? 'mascot' : 'pro';
+      const s = localStorage.getItem('ent_list_icon_style');
+      return s === 'mascot' ? 'mascot' : s === 'pro-light' ? 'pro-light' : 'pro';
     } catch {
       return 'pro';
     }
   });
-  const appIconSrc = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-192x192.png' : 'pwa-192x192.png'}?v=3`;
+  const appIconSrc = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-192x192.png' : iconStyle === 'pro-light' ? 'pwa-light-192x192.png' : 'pwa-192x192.png'}?v=5`;
   useEffect(() => {
     try { localStorage.setItem('ent_list_icon_style', iconStyle); } catch {}
     const fav = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/png"]');
-    if (fav) fav.href = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-64x64.png' : 'pwa-64x64.png'}?v=3`;
+    if (fav) fav.href = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-64x64.png' : iconStyle === 'pro-light' ? 'pwa-light-64x64.png' : 'pwa-64x64.png'}?v=5`;
     const apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
-    if (apple) apple.href = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-192x192.png' : 'apple-touch-icon-180x180.png'}?v=3`;
+    if (apple) apple.href = `${import.meta.env.BASE_URL}icons/${iconStyle === 'mascot' ? 'mascot-192x192.png' : iconStyle === 'pro-light' ? 'apple-touch-icon-light-180x180.png' : 'apple-touch-icon-180x180.png'}?v=5`;
     const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (manifest) manifest.href = `${import.meta.env.BASE_URL}manifest${iconStyle === 'mascot' ? '-mascot' : ''}.webmanifest`;
+    if (manifest) manifest.href = `${import.meta.env.BASE_URL}manifest${iconStyle === 'mascot' ? '-mascot' : iconStyle === 'pro-light' ? '-light' : ''}.webmanifest?v=5`;
   }, [iconStyle]);
   // 已安裝的 app 圖示不會跟著變；切換時靜默更新 App 內圖示，需要換主畫面時由設定「更換圖示」進入步驟
   const [showIconGuide, setShowIconGuide] = useState(false);
@@ -1056,7 +1057,7 @@ export default function App() {
       <InstallBeforeLogin
         appName="Vitas"
         iconStyle={iconStyle}
-        icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+        icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=5`, 'pro-light': `${import.meta.env.BASE_URL}icons/pwa-light-192x192.png?v=1`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=5` }}
       />
     </>
   );
@@ -1917,7 +1918,7 @@ export default function App() {
                 <InstallIconPicker
                   appName="Vitas"
                   iconStyle={iconStyle}
-                  icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=3`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=3` }}
+                  icons={{ pro: `${import.meta.env.BASE_URL}icons/pwa-192x192.png?v=5`, 'pro-light': `${import.meta.env.BASE_URL}icons/pwa-light-192x192.png?v=1`, mascot: `${import.meta.env.BASE_URL}icons/mascot-192x192.png?v=5` }}
                   hasDeferredPrompt={!!deferredPrompt}
                   onInstall={handleInstallApp}
                   onClose={() => setShowInstallPicker(false)}
