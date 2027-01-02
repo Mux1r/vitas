@@ -2,6 +2,7 @@
 /* 䪸侰秢譩：院內姓名用得到，但 Noto Sans TC 平常不附這幾個字，要用 text= 另外要，粗細才會和旁邊的字一致 */
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&text=%E4%AA%B8%E4%BE%B0%E7%A7%A2%E8%AD%A9&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @import "./control-center.css" layer(components);
 @import "./motion.css" layer(components);
 @import "./unlock.css" layer(components);
@@ -320,8 +321,8 @@ html { overscroll-behavior: none; touch-action: pan-x pan-y; }
 body { overscroll-behavior: none; }
 
 /* 頂部動態島更新膠囊微動畫（與 Rixvia 同步，跟隨 Vitas 鼠尾草綠主色） */
-:root { --island-tone: #61775a; }
-html.dark { --island-tone: #8fb596; }
+:root { --island-tone: #61775a; --island-text: #1c1917; }
+html.dark { --island-tone: #8fb596; --island-text: #f8fafc; }
 @keyframes island-sheen-sweep {
   0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
   35% { opacity: 0.55; }
@@ -335,6 +336,7 @@ html.dark { --island-tone: #8fb596; }
   background: color-mix(in srgb, var(--island-tone) 17%, transparent);
   border: 1px solid color-mix(in srgb, var(--island-tone) 44%, transparent);
   box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--island-tone) 26%, transparent);
+  color: var(--island-text);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }

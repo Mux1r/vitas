@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.10',
+    date: '2027-01-02',
+    items: [
+      '修正淺色介面下更新膠囊文字受系統深色模式影響變成白色的問題，補上 App 主題專屬 dark 變體與深色字色。',
+    ],
+  },
+  {
     version: '1.22.9',
     date: '2027-01-02',
     items: [

@@ -1090,7 +1090,7 @@ export default function App() {
                     aria-live={pendingUpdate ? 'polite' : undefined}
                     className={
                       pendingUpdate
-                        ? 'relative overflow-hidden h-8 rounded-full inline-flex items-center whitespace-nowrap island-update text-natural-900 dark:text-white pl-2.5 pr-1 gap-1.5'
+                        ? 'relative overflow-hidden h-8 rounded-full inline-flex items-center whitespace-nowrap island-update pl-2.5 pr-1 gap-1.5'
                         : 'relative overflow-hidden h-8 rounded-full inline-flex items-center bar-btn text-natural-700 whitespace-nowrap'
                     }
                   >
