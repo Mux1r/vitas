@@ -1070,7 +1070,7 @@ export default function App() {
         {/* 清單捲到 top bar 上緣就淡掉，不會在卡片上方露出半截字 */}
         <div aria-hidden="true" className="page-fade absolute inset-x-0 top-0 h-8 z-10" />
         {/* 懸浮的 top bar：左邊標誌＋名稱，最右邊設定，與 Rixvia、Pheluna 同一套 */}
-        <header className="glass-bar h-12 mx-2 mt-2 mb-2 md:mx-4 px-2 rounded-full flex items-center gap-1 shrink-0 z-20">
+        <header className="relative glass-bar h-12 mx-2 mt-2 mb-2 md:mx-4 px-2 rounded-full flex items-center gap-1 shrink-0 z-20">
           <div ref={barRef} className="flex items-center shrink-0">
             {!selectedPatientId ? (
               <>
@@ -1078,7 +1078,7 @@ export default function App() {
                   <BrandMark mascot={iconStyle === 'mascot'} className="w-7 h-7 -m-0.5 shrink-0 max-[350px]:hidden" />
                   <BrandName />
                 </span>
-                <div className="relative ml-2.5 max-[350px]:ml-1.5" onKeyDown={e => { if (e.key === 'Escape') setNavOpen(false); }}>
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10" onKeyDown={e => { if (e.key === 'Escape') setNavOpen(false); }}>
                   <motion.div
                     layout
                     animate={pendingUpdate ? { scale: [1, 1.07, 0.97, 1] } : { scale: 1 }}
@@ -1153,7 +1153,7 @@ export default function App() {
                     {navOpen && (
                       <>
                         <div className="fixed inset-0 z-40" onClick={() => setNavOpen(false)} />
-                        <motion.div {...anim.menu} role="menu" className="absolute top-full left-0 mt-3 p-1.5 min-w-[200px] max-h-[70vh] overflow-y-auto no-scrollbar glass rounded-[22px] z-50">
+                        <motion.div {...anim.menu} role="menu" className="absolute top-full left-1/2 -translate-x-1/2 mt-3 p-1.5 min-w-[200px] max-h-[70vh] overflow-y-auto no-scrollbar glass rounded-[22px] z-50">
                           {NAV.map(n => {
                             const active = n.key === currentView;
                             return (

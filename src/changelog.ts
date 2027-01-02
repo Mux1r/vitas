@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.22.8',
+    date: '2027-01-02',
+    items: [
+      '頂部功能選單與動態島更新膠囊改為置中於頁首正中央。',
+    ],
+  },
+  {
     version: '1.22.7',
     date: '2027-01-02',
     items: [
